@@ -1,4 +1,12 @@
-const { app, BrowserWindow, desktopCapturer, ipcMain, screen, shell } = require('electron')
+const electron = require('electron')
+const { app, BrowserWindow, ipcMain, screen, shell } = electron
+const { workerFlag, captureSources, captureInWorker, runCaptureWorker } = require('./screenCapture.cjs')
+
+const captureWorkerIndex = process.argv.indexOf(workerFlag)
+if (captureWorkerIndex !== -1) {
+  void runCaptureWorker(electron, process.argv[captureWorkerIndex + 1], process.argv[captureWorkerIndex + 2])
+  return
+}
 const path = require('node:path')
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
@@ -666,27 +674,13 @@ function setControlBounds(expanded, snapToTopRight = false, settingsOpen = false
   lastControlBounds = bounds
 }
 
-async function listCaptureSources(targetDisplay = screen.getPrimaryDisplay(), types = ['screen', 'window']) {
-  const captureWidth = Math.round(targetDisplay.size.width * targetDisplay.scaleFactor)
-  const captureHeight = Math.round(targetDisplay.size.height * targetDisplay.scaleFactor)
-  const sources = await desktopCapturer.getSources({
-    types,
-    thumbnailSize: {
-      width: Math.max(1920, captureWidth),
-      height: Math.max(1080, captureHeight),
-    },
-    fetchWindowIcons: true,
+function captureFromDesktop(displayId) {
+  if (process.platform !== 'win32') return captureSources(electron, displayId)
+  return captureInWorker({
+    executable: process.execPath,
+    appPath: app.isPackaged ? undefined : app.getAppPath(),
+    displayId,
   })
-
-  return sources.map((source) => ({
-    id: source.id,
-    displayId: source.display_id || null,
-    name: source.name,
-    width: source.thumbnail.getSize().width,
-    height: source.thumbnail.getSize().height,
-    thumbnailDataUrl: source.thumbnail.toDataURL(),
-    appIconDataUrl: source.appIcon?.toDataURL() || null,
-  }))
 }
 
 ipcMain.handle('window:presenter-mode', (_event, sessionId) => {
@@ -886,41 +880,50 @@ ipcMain.handle('window:open-board-review', (_event, sessionId, questionId) => {
   createCustomQuizReviewWindow(sessionId, questionId, 'board-review')
 })
 
-ipcMain.handle('capture:list', () => listCaptureSources())
+ipcMain.handle('capture:list', () => captureFromDesktop())
 
 ipcMain.handle('capture:selection-content-bounds', () => {
   if (!mainWindow || mainWindow.isDestroyed()) throw new Error('Screen selection window is unavailable.')
   return mainWindow.getContentBounds()
 })
 
+let capturePending = false
 ipcMain.handle('capture:start-selection', async () => {
   if (!mainWindow || mainWindow.isDestroyed()) throw new Error('LingoAct presenter window is unavailable.')
+  if (capturePending) throw new Error('Screen capture is already in progress.')
 
-  lastControlBounds = mainWindow.getBounds()
+  const presenter = mainWindow
+  lastControlBounds = presenter.getBounds()
   const targetDisplay = displayForBounds(lastControlBounds)
-  mainWindow.hide()
-  overlayVisibilitySuppressed = true
-  overlayWindow?.hide()
+  capturePending = true
   try {
+    presenter.hide()
+    overlayVisibilitySuppressed = true
+    overlayWindow?.hide()
     await new Promise((resolve) => setTimeout(resolve, 160))
 
-    const sources = await listCaptureSources(targetDisplay, ['screen'])
-    const displayIndex = screen.getAllDisplays().findIndex((display) => display.id === targetDisplay.id)
-    const captureSource = sources.find((source) => source.displayId === String(targetDisplay.id))
-      || sources.find((source) => source.id.startsWith(`screen:${displayIndex}:`))
-      || sources[displayIndex]
-    if (!captureSource) throw new Error('找不到可截取的螢幕來源。')
-
-    mainWindow.setBounds(targetDisplay.bounds)
-    mainWindow.show()
-    mainWindow.focus()
-    return { ...captureSource, displayBounds: targetDisplay.bounds }
+    const capture = await captureFromDesktop(targetDisplay.id)
+    if (presenter.isDestroyed()) throw new Error('The presenter window was closed.')
+    const currentDisplay = screen.getAllDisplays().find(display => display.id === targetDisplay.id)
+    if (!currentDisplay || ['x', 'y', 'width', 'height'].some(key => currentDisplay.bounds[key] !== capture.displayBounds[key])
+      || currentDisplay.scaleFactor !== targetDisplay.scaleFactor) {
+      throw new Error('The display changed while capturing the screen.')
+    }
+    presenter.setBounds(capture.displayBounds)
+    presenter.show()
+    presenter.focus()
+    return capture
   } catch (error) {
+    writeDiagnostic({ event: 'screen-capture-failed', platform: process.platform, reason: error.message })
     overlayVisibilitySuppressed = false
-    setControlBounds(false)
-    bringControlToFront(true)
-    showOverlayInactive()
+    if (!presenter.isDestroyed()) {
+      setControlBounds(true)
+      bringControlToFront(true)
+      showOverlayInactive()
+    }
     throw error
+  } finally {
+    capturePending = false
   }
 })
 
@@ -949,6 +952,15 @@ app.whenReady().then(() => {
         const expected = readPortableConfig(PORTABLE_CONFIG_DIRECTORY)
         if (!portable || JSON.stringify(portable) !== JSON.stringify(expected)) throw new Error('Portable configuration did not reach the renderer.')
         clearTimeout(timeout)
+        if (process.platform === 'win32') {
+          // A missing display exercises the packaged worker boundary without
+          // depending on the CI runner having an unlocked desktop to capture.
+          await require('node:assert/strict').rejects(
+            captureFromDesktop(Number.MIN_SAFE_INTEGER),
+            /The selected display is no longer available/,
+          )
+          console.log('LINGOACT_CAPTURE_WORKER_SMOKE_TEST_OK')
+        }
         console.log(`LINGOACT_SMOKE_TEST_OK platform=${process.platform} profile=${APP_PROFILE_ID} portable=${portable.enabled} project=${portable.config?.ref || 'none'}`)
         app.quit()
       } catch (error) {

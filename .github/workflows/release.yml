@@ -18,10 +18,11 @@ on:
         type: boolean
         default: false
       platform:
-        description: 'Build every platform, or refresh the macOS downloads'
+        description: 'Build every platform, Windows only, or macOS only'
         type: choice
         options:
           - all
+          - win
           - mac
         default: all
       edition:
@@ -76,94 +77,33 @@ jobs:
       # still leave the other downloadable rather than cancelled.
       fail-fast: false
       matrix:
-        include:
-          - label: Windows SC
-            os: windows-latest
-            profile: sc
-            product: LingoAct-SC
-            target: --win zip --x64
-            artifact: LingoAct-SC.zip
-          - label: macOS SC
-            os: macos-latest
-            profile: sc
-            product: LingoAct-SC
-            target: --mac dmg --universal
-            artifact: LingoAct-SC.dmg
-          - label: Windows Huayu
-            os: windows-latest
-            profile: huayu
-            product: LingoAct-Huayu
-            target: --win zip --x64
-            artifact: LingoAct-Huayu.zip
-          - label: Windows Full
-            os: windows-latest
-            profile: full
-            product: LingoAct
-            target: --win zip --x64
-            artifact: LingoAct-Full.zip
-          - label: Windows Japanese
-            os: windows-latest
-            profile: japanese
-            product: LingoAct-JP
-            target: --win zip --x64
-            artifact: LingoAct-JP.zip
-          - label: macOS Japanese
-            os: macos-latest
-            profile: japanese
-            product: LingoAct-JP
-            target: --mac dmg --universal
-            artifact: LingoAct-JP.dmg
-          - label: Windows English
-            os: windows-latest
-            profile: english
-            product: LingoAct-English
-            target: --win zip --x64
-            artifact: LingoAct-English.zip
-          - label: macOS English
-            os: macos-latest
-            profile: english
-            product: LingoAct-English
-            target: --mac dmg --universal
-            artifact: LingoAct-English.dmg
-          - label: Windows TC
-            os: windows-latest
-            profile: ncacls
-            product: LingoAct-TC
-            target: --win zip --x64
-            artifact: LingoAct-TC.zip
-          - label: Windows Guoyu
-            os: windows-latest
-            profile: guoyu
-            product: LingoAct-Guoyu
-            target: --win zip --x64
-            artifact: LingoAct-Guoyu.zip
-          - label: macOS Guoyu
-            os: macos-latest
-            profile: guoyu
-            product: LingoAct-Guoyu
-            target: --mac dmg --universal
-            artifact: LingoAct-Guoyu.dmg
-          - label: macOS Huayu
-            os: macos-latest
-            profile: huayu
-            product: LingoAct-Huayu
-            target: --mac dmg --universal
-            artifact: LingoAct-Huayu.dmg
-          - label: macOS TC
-            os: macos-latest
-            profile: ncacls
-            product: LingoAct-TC
-            target: --mac dmg --universal
-            artifact: LingoAct-TC.dmg
+        include: >-
+          ${{ fromJSON(format('[{0}{1}{2}]',
+          inputs.platform != 'mac' && '
+            {"label":"Windows SC","os":"windows-latest","profile":"sc","product":"LingoAct-SC","target":"--win zip --x64","artifact":"LingoAct-SC.zip"},
+            {"label":"Windows Huayu","os":"windows-latest","profile":"huayu","product":"LingoAct-Huayu","target":"--win zip --x64","artifact":"LingoAct-Huayu.zip"},
+            {"label":"Windows Full","os":"windows-latest","profile":"full","product":"LingoAct","target":"--win zip --x64","artifact":"LingoAct-Full.zip"},
+            {"label":"Windows Japanese","os":"windows-latest","profile":"japanese","product":"LingoAct-JP","target":"--win zip --x64","artifact":"LingoAct-JP.zip"},
+            {"label":"Windows English","os":"windows-latest","profile":"english","product":"LingoAct-English","target":"--win zip --x64","artifact":"LingoAct-English.zip"},
+            {"label":"Windows TC","os":"windows-latest","profile":"ncacls","product":"LingoAct-TC","target":"--win zip --x64","artifact":"LingoAct-TC.zip"},
+            {"label":"Windows Guoyu","os":"windows-latest","profile":"guoyu","product":"LingoAct-Guoyu","target":"--win zip --x64","artifact":"LingoAct-Guoyu.zip"}' || '',
+          inputs.platform != 'mac' && inputs.platform != 'win' && ',' || '',
+          inputs.platform != 'win' && '
+            {"label":"macOS SC","os":"macos-latest","profile":"sc","product":"LingoAct-SC","target":"--mac dmg --universal","artifact":"LingoAct-SC.dmg"},
+            {"label":"macOS Japanese","os":"macos-latest","profile":"japanese","product":"LingoAct-JP","target":"--mac dmg --universal","artifact":"LingoAct-JP.dmg"},
+            {"label":"macOS English","os":"macos-latest","profile":"english","product":"LingoAct-English","target":"--mac dmg --universal","artifact":"LingoAct-English.dmg"},
+            {"label":"macOS Guoyu","os":"macos-latest","profile":"guoyu","product":"LingoAct-Guoyu","target":"--mac dmg --universal","artifact":"LingoAct-Guoyu.dmg"},
+            {"label":"macOS Huayu","os":"macos-latest","profile":"huayu","product":"LingoAct-Huayu","target":"--mac dmg --universal","artifact":"LingoAct-Huayu.dmg"},
+            {"label":"macOS TC","os":"macos-latest","profile":"ncacls","product":"LingoAct-TC","target":"--mac dmg --universal","artifact":"LingoAct-TC.dmg"}' || '')) }}
     steps:
       - name: Checkout
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ (inputs.publish && !inputs.refresh && inputs.tag) || github.sha }}
 
       - name: Setup pnpm
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
           # In step with the workflows and Cloudflare Pages: this repository's
@@ -171,21 +111,21 @@ jobs:
           version: 11.7.0
 
       - name: Setup Node
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
           cache: pnpm
 
       - name: Install dependencies
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         run: pnpm install --frozen-lockfile
 
       # 17 MB of binary deliberately kept out of git, and named in
       # extraResources — so without this the packaging step fails outright
       # looking for resources/fonts, and it is the注音 every Chinese class uses.
       - name: Fetch the Bopomofo font
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         run: node scripts/fetch-bopomofo-font.mjs
 
       # pnpm lint starts with tsc -b and runs the schema checks. The schema ones
@@ -194,25 +134,25 @@ jobs:
       # this with a project that has no tables and a setup screen that only says
       # 建立資料表失敗.
       - name: Lint, typecheck and check the schema
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         run: pnpm lint
 
       # Deliberately built with no Supabase project configured: whoever downloads
       # this enters their own on first launch. Baking one in would send every
       # class to that project and bill its owner for everyone's AI usage.
       - name: Build
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         run: pnpm build
 
       - name: Check classroom synchronization and teaching regressions
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         run: pnpm test:offline
 
       # The build above is only credential-free because no .env reaches the runner.
       # Check the bundle rather than trust that, so a committed .env fails the
       # release instead of shipping one person's project to everyone who downloads it.
       - name: Verify no project is baked in
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         shell: bash
         run: |
           # Matches a real key, not the setup screen's own placeholder and
@@ -229,7 +169,7 @@ jobs:
       # only the second app was ever inspected; a bad Huayu DMG could therefore
       # be published beside a perfectly valid NCACLS one.
       - name: Package ${{ matrix.product }}
-        if: (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest') && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         shell: bash
         env:
           APP_PROFILE: ${{ matrix.profile }}
@@ -240,12 +180,12 @@ jobs:
           pnpm exec electron-builder $TARGET --publish never
 
       - name: Distinguish the full edition download
-        if: (matrix.profile == 'full' && (github.event_name == 'push' || inputs.platform == 'all')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (matrix.profile == 'full' && (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         shell: bash
         run: mv release/LingoAct.zip release/LingoAct-Full.zip
 
       - name: Verify the Windows app starts
-        if: (matrix.os == 'windows-latest' && (github.event_name == 'push' || inputs.platform == 'all')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (matrix.os == 'windows-latest' && (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         env:
           PRODUCT: ${{ matrix.product }}
         shell: bash
@@ -294,7 +234,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSScreenCaptureUsageDescription' "$app/Contents/Info.plist"
 
       - name: Upload build
-        if: (!inputs.refresh && (github.event_name == 'push' || inputs.publish) && (github.event_name == 'push' || inputs.platform == 'all' || matrix.os == 'macos-latest')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (!inputs.refresh && (github.event_name == 'push' || inputs.publish) && (github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
@@ -306,7 +246,7 @@ jobs:
           gh release upload "$TAG" "release/$ARTIFACT" --clobber
 
       - name: Save a build for preview or release refresh
-        if: (github.event_name == 'workflow_dispatch' && (!inputs.publish || inputs.refresh) && (inputs.platform == 'all' || matrix.os == 'macos-latest')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
+        if: (github.event_name == 'workflow_dispatch' && (!inputs.publish || inputs.refresh) && (inputs.platform == 'all' || inputs.platform == 'win' || matrix.os == 'macos-latest')) && (inputs.edition != 'languages' || matrix.profile != 'full') && (inputs.edition != 'english' || matrix.profile == 'english') && (inputs.edition != 'japanese' || matrix.profile == 'japanese') && (inputs.edition != 'guoyu' || matrix.profile == 'guoyu') && (inputs.edition != 'mandarin' || contains(fromJSON('["huayu","sc","ncacls"]'), matrix.profile)) && (inputs.edition != 'hsk' || contains(fromJSON('["huayu","sc"]'), matrix.profile))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ matrix.label }}
@@ -364,6 +304,11 @@ jobs:
           fi
           if [[ "$PLATFORM" == "all" && ( "$EDITION" == "all" || "$EDITION" == "languages" ) ]]; then
             for name in LingoAct-{SC,Huayu,JP,English,TC,Guoyu}.{dmg,zip}; do
+              test -s "builds/$name"
+            done
+          fi
+          if [[ "$PLATFORM" == "win" && "$EDITION" == "all" ]]; then
+            for name in LingoAct-{SC,Huayu,JP,English,TC,Guoyu,Full}.zip; do
               test -s "builds/$name"
             done
           fi
@@ -438,6 +383,19 @@ jobs:
           fi
           latest=true
           if [[ "$EDITION" == "english" ]]; then
+            latest=false
+          fi
+          if [[ "$PLATFORM" == "win" && "$EDITION" == "all" ]]; then
+            notes=$(cat <<'MD'
+          ## Windows 截圖修正
+
+          - 截圖在獨立程序擷取。擷取程序異常退出或逾時時，教師面板會恢復並顯示錯誤。
+          - 請下載與原本相同的 Windows 版本。解壓縮到新資料夾，再執行裡面的 EXE。
+          - 若原本截圖會讓程式退出，請在同一台電腦和原本的螢幕配置重試。
+          - 這項修正可搭配既有的 Supabase 設定。
+          - SHA256SUMS.txt 可用來驗證下載檔。macOS 的下載仍在 [v1.0.41](https://github.com/lienyujen/LingoAct/releases/tag/v1.0.41)。
+          MD
+            )
             latest=false
           fi
           if [[ "$EDITION" == "hsk" ]]; then

@@ -1,3 +1,4 @@
+import { classroomMessage } from '../lib/classroomMessages'
 import { groupText } from '../lib/groupText'
 import { AssignmentProgress } from '../components/AssignmentProgress'
 import { createRealtimeSnapshot } from '../lib/realtimeSnapshot'
@@ -1232,7 +1233,9 @@ export function PresenterPage() {
       setCaptureSource(source)
     } catch {
       setSelectionMode(false)
-      await window.lingoActDesktop.finishCaptureSelection(false)
+      setCaptureSource(null)
+      setAnalysisError(classroomMessage(locale, 'screenCaptureUnavailable'))
+      setControlsOpen(true)
     }
   }
 

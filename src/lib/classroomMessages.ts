@@ -1,6 +1,7 @@
 import type { ReadAloudFocus } from '../types'
 
 const en = {
+  screenCaptureUnavailable: 'Could not capture the screen. Try again.',
   readAloudFeedback: 'Read-aloud feedback',
   readAloudNeedsConfirmation: 'Needs confirmation',
   readAloudReferenceUnavailable: 'The reference passage could not be confirmed.',
@@ -27,6 +28,7 @@ const en = {
 const translations: Record<string, Partial<typeof en>> = {
   en,
   'zh-TW': {
+    screenCaptureUnavailable: '無法截取螢幕，請再試一次。',
     readAloudFeedback: '朗讀回饋',
     readAloudNeedsConfirmation: '待確認',
     readAloudReferenceUnavailable: '無法確認朗讀原文。',
@@ -50,6 +52,7 @@ const translations: Record<string, Partial<typeof en>> = {
     reference: '參考答案', showNames: '顯示姓名', answerDetails: '逐題作答明細',
   },
   'zh-CN': {
+    screenCaptureUnavailable: '无法截取屏幕，请重试。',
     readAloudFeedback: '朗读反馈',
     readAloudNeedsConfirmation: '待确认',
     readAloudReferenceUnavailable: '无法确认朗读原文。',
@@ -73,6 +76,7 @@ const translations: Record<string, Partial<typeof en>> = {
     reference: '参考答案', showNames: '显示姓名', answerDetails: '逐题作答详情',
   },
   ja: {
+    screenCaptureUnavailable: '画面をキャプチャできませんでした。もう一度お試しください。',
     readAloudFeedback: '音読フィードバック',
     readAloudNeedsConfirmation: '要確認',
     readAloudReferenceUnavailable: '音読の原文を確認できませんでした。',
