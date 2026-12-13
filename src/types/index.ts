@@ -494,6 +494,7 @@ export type Quiz = {
   graded: boolean
   // 寫作教練 only: whether students may take a draft to the coach before sending.
   coaching?: boolean
+  source_file_id?: string | null
   total_points: number
   created_at: string
 }

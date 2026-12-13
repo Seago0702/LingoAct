@@ -17,7 +17,7 @@ export function shuffled<T>(values: T[]) {
   for (let i = copy.length - 1; i > 0; i--) { const at = Math.floor(Math.random() * (i + 1)); [copy[i], copy[at]] = [copy[at], copy[i]] }
   return copy
 }
-function picture(value: unknown) {
+export function parseScreenshotDataUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 12_000_000) throw new Error('圖片太大或格式不正確。')
   const matched = value.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/)
   if (!matched) throw new Error('請重新截圖。')
@@ -58,7 +58,7 @@ async function generate(db: Db, sessionId: string, input: Input, audience: { tar
     trackInstruction(session?.teaching_language, usesLevelledPrompts(session?.teaching_language)),
     levelInstruction(session?.level_framework, session?.level_code, !usesLevelledPrompts(session?.teaching_language) && typeof input.direction === 'string' ? input.direction : '')].join('\n'),
   { presenter_direction: typeof input.direction === 'string' ? input.direction.slice(0, 2000) : '', count: input.count },
-  { type: 'object', additionalProperties: false, properties: { title: { type: 'string' }, ...fields }, required: ['title', Object.keys(fields)[0]] }, picture(input.image))
+  { type: 'object', additionalProperties: false, properties: { title: { type: 'string' }, ...fields }, required: ['title', Object.keys(fields)[0]] }, parseScreenshotDataUrl(input.image))
   if (result.status !== 'success') throw new Error('AI 出題未完成，請再試一次。')
   if (session?.teaching_language === 'en') {
     const output = result.output as Record<string, unknown>
@@ -142,7 +142,7 @@ export async function screenshotInteraction(db: Db, sessionId: string, input: In
   const id = crypto.randomUUID(), quizId = crypto.randomUUID(), itemId = crypto.randomUUID()
   const uploads: string[] = [], screenshotIds: string[] = []
   async function uploadImage(data: unknown) {
-    const image = picture(data), screenshotId = crypto.randomUUID()
+    const image = parseScreenshotDataUrl(data), screenshotId = crypto.randomUUID()
     const path = `${sessionId}/${crypto.randomUUID()}.${image.mimeType.split('/')[1]}`
     check((await db.storage.from('lingoact-screenshots').upload(path, Uint8Array.from(atob(image.base64), c => c.charCodeAt(0)), { contentType: image.mimeType })).error)
     uploads.push(path)

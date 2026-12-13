@@ -466,7 +466,7 @@ export function CustomQuizResult({ anonymousEnabled, writingContext, question, r
                 <Play size={15} weight="fill" />{t('activateDeck')}
               </button>
             )}
-            {[3, 5].map((count) => (
+            {(question.screenshot_id || question.listening_clip_id || results.quiz.source_file_id) && [3, 5].map((count) => (
               <button
                 disabled={Boolean(deckBusy) || results.items.length + count > 30}
                 key={count}

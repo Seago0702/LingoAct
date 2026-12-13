@@ -133,22 +133,20 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
   const [interaction, setInteraction] = useState<InteractionDraft>({ kind: 'ordering', items: [], tiles: [], sentenceMode: false, hasAnswer: true, shareScreenshot: false })
   // Ticked by default: a screen question is usually about the screen. Unticking
   // it sends the question on its own, which is what 不用背景 used to be for.
-  const [sendScreenshot, setSendScreenshot] = useState(true)
+  const [sendScreenshot, setSendScreenshot] = useState(initialDraft?.sendScreenshot !== false)
   const [gradeWrittenAnswer, setGradeWrittenAnswer] = useState(false)
   const [interactionBusy, setInteractionBusy] = useState(false)
   const isInteraction = type === 'custom_quiz' && (quizType === 'ordering' || quizType === 'matching') && Boolean(onGenerateInteraction)
-  // 派送畫面 has nothing to send, 自訂測驗 has nothing to read and 圖上點選 has
-  // nothing to tap when no picture is going out: all three are made out of the
-  // image rather than merely shown over it. Unticking is the same state as
-  // never capturing — what matters is whether a picture will be sent, not
-  // whether one exists.
-  //
-  // They are greyed rather than removed. A grid that changes shape reads as a
-  // fault, and leaves the teacher working out which button went and why; in
-  // place and disabled, the answer is on the button itself.
-  const withPicture = Boolean(previewUrl) && sendScreenshot
-  const needsPicture = (candidate: QuestionType) => !withPicture
-    && ['send_screen', 'custom_quiz', 'hotspot'].includes(candidate)
+  const hasCapture = Boolean(previewUrl)
+  const withPicture = hasCapture && sendScreenshot
+  // AI quizzes need a source capture even when it will stay off the student
+  // page. A screen-only dispatch and a hotspot need the picture on the page.
+  const needsPicture = (candidate: QuestionType) => {
+    if (candidate === 'custom_quiz') return !hasCapture
+    if (candidate === 'send_screen' && boardFormats.length > 0) return !hasCapture
+    return !withPicture && (candidate === 'send_screen' || candidate === 'hotspot')
+  }
+  const typeNeedsPicture = needsPicture(type)
   // With a picture the question can be "what do you see here?" and the prompt
   // is genuinely optional. Without one it is the entire question: 朗讀發音 with
   // nothing written is a recorder and no words to read, and 問答題 is an empty
@@ -159,15 +157,9 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
     ? questionTypes
     : questionTypes.filter((item) => !needsPicture(item.type))
 
-  // Untick after choosing one of the three and the selection has to move with
-  // it: the type grid would show nothing selected while the question still went
-  // out as whatever was picked before.
   useEffect(() => {
-    if (!needsPicture(type)) return
-    setType('short_answer')
-    // needsPicture is rebuilt every render; withPicture is what it reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [withPicture, type])
+    if (open && typeNeedsPicture) setType('short_answer')
+  }, [open, typeNeedsPicture])
 
   useEffect(() => {
     if (!open) return
@@ -178,6 +170,7 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
     setPromptText(initialDraft?.promptText || '')
     setUseOriginalPrompt(initialDraft?.useOriginalPrompt === true)
     setGradeWrittenAnswer(initialDraft?.gradeWrittenAnswer === true)
+    setSendScreenshot(initialDraft?.sendScreenshot !== false)
     setQuizCount(quiz?.requestedCount == null ? 'auto' : String(quiz.requestedCount))
     setQuizType(initialDraft?.interaction?.kind || quiz?.requestedType || preset || 'random')
     setQuizDirection(quiz?.direction || initialDraft?.promptText || '')
@@ -212,12 +205,12 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
         className="modal question-modal"
         onSubmit={(event) => {
           event.preventDefault()
-          if (groupIncomplete) return
+          if (groupIncomplete || typeNeedsPicture) return
           if (interactionBusy) return
           if (type === 'custom_quiz') {
             const direction = quizDirection.trim()
             if (isInteraction) {
-              onCreate({ targetParticipantIds, sendScreenshot, type, options: [], allowMultiple: false, promptText: direction, useOriginalPrompt, prepareSeconds: null, answerSeconds: null,
+              onCreate({ targetParticipantIds, sendScreenshot: interaction.shareScreenshot, type, options: [], allowMultiple: false, promptText: direction, useOriginalPrompt, prepareSeconds: null, answerSeconds: null,
                 interaction: { ...interaction, kind: quizType as 'ordering' | 'matching' } })
               return
             }
@@ -257,7 +250,7 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
       >
         <h2>{w.source}</h2>
         {previewUrl && <img alt={t('capturePreviewAlt')} className="capture-preview" src={previewUrl} />}
-        {previewUrl && (
+        {previewUrl && !isInteraction && (
           <label className="interaction-check capture-keep">
             <input type="checkbox" checked={sendScreenshot} onChange={(event) => setSendScreenshot(event.target.checked)} />
             {t('keepScreenshot')}
@@ -280,19 +273,19 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
           ))}
         </div>
         <div className="type-shortcuts">
-          {onGenerateInteraction && (['ordering', 'matching'] as const).map(kind => <button key={kind} className={type === 'custom_quiz' && quizType === kind ? 'selected-type' : 'ghost-button'} type="button" onClick={() => { setType('custom_quiz'); setQuizType(kind); setInteraction(v => ({ ...v, kind })) }}>{t(kind === 'ordering' ? 'typeOrdering' : 'typeMatching')}</button>)}
+          {hasCapture && onGenerateInteraction && (['ordering', 'matching'] as const).map(kind => <button key={kind} className={type === 'custom_quiz' && quizType === kind ? 'selected-type' : 'ghost-button'} type="button" onClick={() => { setType('custom_quiz'); setQuizType(kind); setInteraction(v => ({ ...v, kind })) }}>{t(kind === 'ordering' ? 'typeOrdering' : 'typeMatching')}</button>)}
           {onPictureTalk && (
             <button className="ghost-button" type="button" onClick={onPictureTalk}>
               <Image size={16} />{t('pictureTalk')}
             </button>
           )}
-          <button
+          {hasCapture && <button
             className={type === 'custom_quiz' && quizType === 'writing' ? 'selected-type' : 'ghost-button'}
             type="button"
             onClick={() => { setType('custom_quiz'); setQuizType('writing') }}
           >
             <NotePencil size={16} />{t('writingCoach')}
-          </button>
+          </button>}
         </div>
         {editableOptions && (
           <div className="option-editor">
@@ -492,7 +485,7 @@ export function QuestionEditor({ groupRoster, preset, initialDraft, error, open,
           <button className="ghost-button" type="button" onClick={onCancel}>
             <X size={17} />{t('cancel')}
           </button>
-          <button disabled={groupIncomplete || interactionBusy
+          <button disabled={groupIncomplete || interactionBusy || typeNeedsPicture
             || (promptIsTheQuestion && !promptText.trim())
             || (gradedWritten && !writtenPrompt.prompt)
             || (isInteraction ? quizType === 'ordering' && Math.max(interaction.items.length, interaction.tiles.length) < 2 : type === 'custom_quiz' && !quizDirection.trim())} type="submit">

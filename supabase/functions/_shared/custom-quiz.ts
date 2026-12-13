@@ -232,6 +232,7 @@ export async function generateCustomQuiz(input: {
   // A listening clip arrives as text instead: the class never sees the slide, so
   // the transcript is the only material the questions may be built from.
   sourceUrl?: string
+  sourceImage?: { mimeType: string; data: string }
   sourceText?: string
   knownSpeakers?: unknown
   listeningSource?: boolean
@@ -259,13 +260,15 @@ export async function generateCustomQuiz(input: {
   levelStretch?: number
   flashcardContinuation?: { promptIsWord: boolean; covered: string[] }
 }) {
-  if (!input.sourceUrl && !input.sourceText) throw new Error('No quiz source was supplied.')
+  if (!input.sourceUrl && !input.sourceImage && !input.sourceText) throw new Error('No quiz source was supplied.')
   const apiKey = Deno.env.get('GEMINI_API_KEY')
   const [model, fallbackModel] = geminiModels('realtime')
   if (!apiKey) throw new Error('GEMINI_API_KEY is not configured.')
 
   let sourcePart: Record<string, unknown> | null = null
-  if (input.sourceUrl) {
+  if (input.sourceImage) {
+    sourcePart = { inlineData: input.sourceImage }
+  } else if (input.sourceUrl) {
     const imageResponse = await fetch(input.sourceUrl)
     if (!imageResponse.ok) throw new Error(`Could not download the quiz source (${imageResponse.status}).`)
     const mimeType = imageResponse.headers.get('content-type') || 'image/png'

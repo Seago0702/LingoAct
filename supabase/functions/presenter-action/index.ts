@@ -31,7 +31,7 @@ import { guidanceLanguageName, guidanceLanguages } from '../_shared/languages.ts
 import { classLevelInstruction, resolveFramework, resolveTrack, teachingTrackIds, trackInstruction, usesLevelledPrompts } from '../_shared/teaching.ts'
 import { prepareFlashcardAudioInBackground } from '../_shared/flashcard-audio.ts'
 import { presenterTeachingCycle } from '../_shared/teaching-cycle.ts'
-import { screenshotInteraction } from '../_shared/screenshot-interactions.ts'
+import { parseScreenshotDataUrl, screenshotInteraction } from '../_shared/screenshot-interactions.ts'
 import { CLASSICS_REVIEW_REQUIRED, isUnreviewedClassic } from '../_shared/guoyu-classics-library.ts'
 import { comprehensionInstruction, generateReadingPassage, settleWords, writeMissingGrammarNotes } from '../_shared/reading.ts'
 import { settleJapaneseWords } from '../_shared/japanese.ts'
@@ -1229,7 +1229,9 @@ Deno.serve(async (req) => {
       const fromListening = listeningClipId !== undefined && listeningClipId !== null && listeningClipId !== ''
       if (fromListening && !validUuid(listeningClipId)) return jsonResponse({ message: '語音素材不正確。' }, 400)
       if (fromSharedFile && !validUuid(sharedFileId)) return jsonResponse({ message: '檔案資料不正確。' }, 400)
-      if (!fromSharedFile && !fromListening && !validUuid(screenshotId)) return jsonResponse({ message: '請提供有效的截圖與出題方向。' }, 400)
+      const fromInlineImage = !fromSharedFile && !fromListening && input.sourceImage !== undefined
+      const publishScreenshot = !fromSharedFile && !fromListening && !fromInlineImage
+      if (publishScreenshot && !validUuid(screenshotId)) return jsonResponse({ message: '請提供有效的截圖與出題方向。' }, 400)
       if (!direction) return jsonResponse({ message: '請提供有效的截圖與出題方向。' }, 400)
       if (!['random', 'multiple_choice', 'fill_blank', 'short_answer', 'ordering', 'matching', 'writing', 'flashcard'].includes(requestedType)) {
         return jsonResponse({ message: '測驗題型設定不正確。' }, 400)
@@ -1238,6 +1240,7 @@ Deno.serve(async (req) => {
         return jsonResponse({ message: '題數必須介於 1 到 10 之間。' }, 400)
       }
       let sourceUrl = ''
+      let sourceImage: { mimeType: string; data: string } | undefined
       let sourceText = ''
       let knownSpeakers: unknown
       let extraInstruction = ''
@@ -1276,6 +1279,14 @@ Deno.serve(async (req) => {
         }
         const { data: fileUrlData } = supabase.storage.from('lingoact-files').getPublicUrl(sharedFile.storage_path)
         sourceUrl = fileUrlData.publicUrl
+      } else if (fromInlineImage) {
+        try {
+          const { mimeType, base64 } = parseScreenshotDataUrl(input.sourceImage)
+          sourceImage = { mimeType, data: base64 }
+        } catch (error) {
+          return jsonResponse({ message: errorDetail(error, '請重新截圖。') }, 400)
+        }
+        extraInstruction = 'Students will not see the source screenshot. Make each question self-contained, including any excerpt needed to answer it without showing the answer.'
       } else {
         if (storagePath !== `sessions/${sessionId}/screenshots/${screenshotId}.${storagePath.split('.').at(-1)}` ||
             !/\.(png|jpg|webp)$/.test(storagePath)) {
@@ -1293,6 +1304,7 @@ Deno.serve(async (req) => {
 
       const generateQuiz = () => generateCustomQuiz({
         sourceUrl: sourceUrl || undefined,
+        sourceImage,
         sourceText: sourceText || undefined,
         knownSpeakers,
         listeningSource: fromListening,
@@ -1319,9 +1331,9 @@ Deno.serve(async (req) => {
       const { error: stopError } = await stopActiveQuestions(supabase, sessionId, stoppedAt)
       if (stopError) throw stopError
 
-      // Only a screenshot-sourced quiz has a screenshot to record; a file-sourced
-      // one leaves screenshot_id null, which the result view already allows for.
-      if (!fromSharedFile && !fromListening) {
+      // Inline images are only used to generate the quiz and never published in
+      // the screenshot bucket or attached to the student question.
+      if (publishScreenshot) {
         const { error: screenshotError } = await supabase.from('screenshots').insert({
           id: screenshotId,
           session_id: sessionId,
@@ -1338,7 +1350,7 @@ Deno.serve(async (req) => {
         id: questionId,
         ...groupAudience,
         session_id: sessionId,
-        screenshot_id: fromListening ? listeningScreenshotId : (fromSharedFile ? null : screenshotId),
+        screenshot_id: publishScreenshot ? screenshotId : listeningScreenshotId,
         listening_clip_id: fromListening ? listeningClipId : null,
         replay_limit: replayLimit,
         type: 'custom_quiz',
@@ -1358,7 +1370,7 @@ Deno.serve(async (req) => {
       const generateInBackground = async () => {
         try {
           const generated = checkedQuiz ?? await generateQuiz()
-          if (!fromSharedFile && !fromListening) {
+          if (publishScreenshot) {
             const { error: screenshotUpdateError } = await supabase.from('screenshots').update({
               ai_status: 'success',
               screen_summary: { quiz_title: generated.title, item_count: generated.items.length },
@@ -1419,10 +1431,10 @@ Deno.serve(async (req) => {
           const detail = errorDetail(error, 'AI quiz generation failed.')
           console.error('custom quiz generation failed', detail)
           await Promise.all([
-            fromSharedFile || fromListening ? Promise.resolve() : supabase.from('screenshots').update({
+            publishScreenshot ? supabase.from('screenshots').update({
               ai_status: 'failed',
               screen_summary: { error: detail.slice(0, 500) },
-            }).eq('id', screenshotId),
+            }).eq('id', screenshotId) : Promise.resolve(),
             supabase.from('questions').update({
               title: classRow?.teaching_language === 'ja' ? '問題を生成できませんでした。もう一度配信してください。' : classRow?.teaching_language === 'en' ? 'Question generation failed. Please try again.' : '出題失敗，請重新派送',
               translations: { en: { title: 'Question generation failed. Please send it again.', prompt_text: quizPreviewPrompt, options: [] } },

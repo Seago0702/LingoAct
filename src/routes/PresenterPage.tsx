@@ -1096,10 +1096,29 @@ export function PresenterPage() {
     setBusy(true)
     try {
       const supabase = requireSupabase()
-      // No backdrop: there is nothing to upload, so the question is created
-      // straight away. 派送畫面, 自訂測驗 and the sliced interactions are not
-      // offered in this state, because each of them is made out of the image.
-      if (!file) {
+      // The crop can be an AI source even when the class never sees it.
+      if (file && type === 'custom_quiz' && (draft.interaction || draft.sendScreenshot === false)) {
+        const image = await fileDataUrl(file)
+        const body = draft.interaction ? {
+          action: 'interaction_dispatch', targetParticipantIds: draft.targetParticipantIds, sessionId, presenterToken, image, direction: promptText, useOriginalPrompt: draft.useOriginalPrompt, ...draft.interaction,
+        } : {
+          action: 'create_custom_quiz',
+          targetParticipantIds: draft.targetParticipantIds,
+          sessionId,
+          presenterToken,
+          sourceImage: image,
+          direction: quizSettings?.direction || promptText,
+          requestedCount: quizSettings?.requestedCount ?? null,
+          requestedType: quizSettings?.requestedType || 'random',
+          coaching: quizSettings?.coaching === true,
+        }
+        const { data, error } = await supabase.functions.invoke('presenter-action', { body })
+        if (error) throw new Error(await edgeFunctionErrorMessage(error, t('captureSendFailed')))
+        if (!data?.question) throw new Error(data?.message || t('questionCreateFailed'))
+        showDispatchedQuestion(data.question as Question)
+        return
+      }
+      if (!file || draft.sendScreenshot === false) {
         const { data, error } = await supabase.functions.invoke('presenter-action', {
           body: {
             action: 'create_question', targetParticipantIds: draft.targetParticipantIds,
@@ -1120,15 +1139,6 @@ export function PresenterPage() {
             boardSelfPaced,
           },
         })
-        if (error) throw new Error(await edgeFunctionErrorMessage(error, t('captureSendFailed')))
-        if (!data?.question) throw new Error(data?.message || t('questionCreateFailed'))
-        showDispatchedQuestion(data.question as Question)
-        return
-      }
-      if (draft.interaction) {
-        const { data, error } = await supabase.functions.invoke('presenter-action', { body: {
-          action: 'interaction_dispatch', targetParticipantIds: draft.targetParticipantIds, sessionId, presenterToken, image: await fileDataUrl(file), direction: promptText, useOriginalPrompt: draft.useOriginalPrompt, ...draft.interaction,
-        } })
         if (error) throw new Error(await edgeFunctionErrorMessage(error, t('captureSendFailed')))
         if (!data?.question) throw new Error(data?.message || t('questionCreateFailed'))
         showDispatchedQuestion(data.question as Question)
@@ -1367,10 +1377,8 @@ export function PresenterPage() {
     setCaptureInitialDraft(draft)
     setEditorOpen(false)
     try {
-      // Unticked means the question goes out on its own: the same dispatch
-      // with nothing attached, which is what the 不用背景 entry point used to do.
       if (draft.targetParticipantIds) await callPresenter({ action: 'check_group_dispatch', sessionId, presenterToken: requirePresenterToken() }, groupText(locale, '請更新 Supabase 後再分組派送。'))
-      await uploadQuestionScreenshot(draft.sendScreenshot === false ? null : captureFile, draft)
+      await uploadQuestionScreenshot(captureFile, draft)
       setCaptureFile(null)
       setCapturePreviewUrl(null)
       setCaptureInitialDraft(null)
@@ -2519,22 +2527,24 @@ export function PresenterPage() {
         }}
       />
 
-      <QuestionEditor
-        groupRoster={{ sessionId, participants, manual: session.classroom_groups }}
-        onGenerateInteraction={async (request) => {
-          if (!captureFile) throw new Error(t('captureSendFailed'))
-          const data = await callPresenter({ action: 'interaction_generate', sessionId, presenterToken: requirePresenterToken(), image: await fileDataUrl(captureFile), ...request }, t('quizCreateFailed'))
-          return data as InteractionGenerated
-        }}
-        preset={capturePreset}
-        initialDraft={captureInitialDraft}
-        error={uiText(analysisError)}
-        open={editorOpen}
-        previewUrl={capturePreviewUrl}
-        onCancel={cancelQuestionEditor}
-        onCreate={createScreenshotQuestion}
-        onPictureTalk={() => { setPlannedActivity(null); setEditorOpen(false); setPictureInitialMode('spoken'); setPictureCapture(captureFile); setPictureOpen(true) }}
-      />
+      {editorOpen && (
+        <QuestionEditor
+          groupRoster={{ sessionId, participants, manual: session.classroom_groups }}
+          onGenerateInteraction={async (request) => {
+            if (!captureFile) throw new Error(t('captureSendFailed'))
+            const data = await callPresenter({ action: 'interaction_generate', sessionId, presenterToken: requirePresenterToken(), image: await fileDataUrl(captureFile), ...request }, t('quizCreateFailed'))
+            return data as InteractionGenerated
+          }}
+          open
+          preset={capturePreset}
+          initialDraft={captureInitialDraft}
+          error={uiText(analysisError)}
+          previewUrl={capturePreviewUrl}
+          onCancel={cancelQuestionEditor}
+          onCreate={createScreenshotQuestion}
+          onPictureTalk={() => { setPlannedActivity(null); setEditorOpen(false); setPictureInitialMode('spoken'); setPictureCapture(captureFile); setPictureOpen(true) }}
+        />
+      )}
       {fileTransferOpen && (
         <FileTransferModal
           groupRoster={{ sessionId, participants, manual: session.classroom_groups }}
