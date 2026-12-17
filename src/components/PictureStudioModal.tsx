@@ -3,7 +3,7 @@ import { OriginalPromptOption } from './OriginalPromptOption'
 import type { Question } from '../types'
 import { uiText } from '../lib/uiText'
 import { pictureStudentPrompt } from '../lib/pictureStudentPrompt'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ArrowsClockwise, CardsThree, Crop, Image as ImageIcon, Microphone, PaperPlaneTilt, PencilSimpleLine, Sparkle, X } from '@phosphor-icons/react'
 import { TimingRow } from './TimingRow'
 import { dispatchPictureWriting, describePicture, generatePicture } from '../lib/picture'
@@ -71,6 +71,7 @@ export function PictureStudioModal({
   onDispatch,
 }: Props) {
   const t = usePresenterText()
+  const topicId = useId()
   const [direction, setDirection] = useState('')
   const [picture, setPicture] = useState<GeneratedPicture | null>(null)
   const [mode, setMode] = useState<Mode>('spoken')
@@ -230,13 +231,18 @@ export function PictureStudioModal({
         </header>
 
         <div className="ps-body">
-          <div className="ps-direction">
-            <input
+          <div className="ps-topic">
+            <label htmlFor={topicId}>{t('pictureTopicLabel')}</label>
+            <textarea
+              id={topicId}
+              rows={2}
               maxLength={200}
               placeholder={t('pictureTopicPlaceholder')}
               value={direction}
               onChange={(event) => setDirection(event.target.value)}
             />
+          </div>
+          <div className="ps-actions">
             <button className="ps-draw" disabled={Boolean(busy)} type="button" onClick={() => void draw()}>
               {picture && drawn ? <ArrowsClockwise size={17} /> : <Sparkle size={17} />}
               {busy || (picture && drawn ? t('anotherPicture') : t('generatePicture'))}

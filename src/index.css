@@ -6439,15 +6439,20 @@ h2 {
   padding: 14px 18px; overflow-y: auto;
 }
 
-.ps-direction { display: flex; gap: 8px; }
-.ps-direction input {
-  flex-grow: 1; padding: 10px 12px; border-radius: 10px;
+.ps-topic { display: grid; gap: 6px; }
+.ps-topic label { font-size: 13px; font-weight: 700; }
+.ps-topic textarea {
+  box-sizing: border-box; width: 100%; min-width: 0; resize: vertical;
+  padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--surface);
   color: var(--text); font-family: inherit; font-size: 13px;
 }
-.ps-direction input:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.ps-topic textarea:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.ps-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ps-actions button { max-width: 100%; }
+.ps-actions button svg { flex-shrink: 0; }
 .ps-draw {
-  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px;
   padding: 10px 15px; border: none; border-radius: 10px; cursor: pointer;
   background: var(--primary); color: #fff;
   font-family: inherit; font-size: 13px; font-weight: 700;
@@ -6456,7 +6461,7 @@ h2 {
 /* The second way into a 看圖說話 picture: what is already on the screen. Quieter
    than 生成四格圖 because drawing one is still the default. */
 .ps-capture {
-  display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px;
   padding: 10px 15px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--border-strong); background: var(--surface);
   color: var(--text); font-family: inherit; font-size: 13px; font-weight: 700;

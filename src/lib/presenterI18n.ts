@@ -83,7 +83,8 @@ const messages = {
     prepareTime: '準備時間', noPrepare: '不準備', answerTime: '作答時間', noTimeLimit: '不限時',
 
     // 看圖說話
-    pictureTopicPlaceholder: '主題（選填），例如：在夜市買東西、幫忙做家事',
+    pictureTopicLabel: '主題（選填）',
+    pictureTopicPlaceholder: '例如：在夜市買東西、幫忙做家事',
     generatePicture: '生成四格圖', anotherPicture: '換一張', drawing: 'AI 正在畫四格圖…',
     pictureHint: '留空由 AI 依這堂課的語言和程度自己想一個情境。圖裡不會有任何文字，學生看圖說或寫。',
     pictureHintBoth: '按「生成四格圖」讓 AI 畫一張（可先填主題），或按「直接框選畫面」用你螢幕上現成的圖。',
@@ -630,7 +631,8 @@ const messages = {
     sent: 'Sent', actionFailed: "The action could not be completed. Please try again.",
     prepareTime: "Preparation time", noPrepare: "No preparation time", answerTime: "Response time", noTimeLimit: "No time limit",
 
-    pictureTopicPlaceholder: 'Topic (optional) — buying something at a night market, helping at home',
+    pictureTopicLabel: 'Topic (optional)',
+    pictureTopicPlaceholder: 'For example, shopping at a night market or helping at home',
     generatePicture: "Generate a four-panel image", anotherPicture: "Generate another image", drawing: "Generating a four-panel image…",
     pictureHint: "Leave the topic blank to let AI create a scene for your class language and level. Images contain no text, so students can practice describing them.",
     pictureHintBoth: "Select “Generate a four-panel image” to create one with AI, or “Capture screen area” to use an image already on your screen. You can enter a topic first.",
