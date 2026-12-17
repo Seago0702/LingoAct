@@ -18,6 +18,7 @@ test('English karaoke highlights an entire word even when an old cue ends inside
   const exports = {}
   new Function('require', 'exports', compiled)(name => {
     if (name === '../lib/englishText') return { englishTextRuns }
+    if (name.startsWith('../../supabase/functions/_shared/') && name.endsWith('.ts')) return require(name.slice(3))
     if (name.startsWith('../lib/') || name === '@phosphor-icons/react') return {}
     return require(name)
   }, exports)
