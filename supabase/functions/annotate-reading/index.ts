@@ -1,3 +1,4 @@
+import { ZHUYIN_RUBY_SCHEME } from '../_shared/zhuyin-ruby.ts'
 import { guoyuSchoolAnnotationScope, guoyuSchoolReadings } from '../_shared/guoyu-school-readings.ts'
 import { annotateReadingChunks } from '../_shared/reading-annotation-chunks.ts'
 import { callAiJson, corsHeaders, errorDetail, jsonResponse } from '../_shared/ai.ts'
@@ -207,7 +208,8 @@ Deno.serve(async (req) => {
     }
 
     const unavailable = unavailableRegionalBopomofoReadings(text, accent, readingsBy, huayu)
-    if (unavailable.length) {
+    const useRuby = huayu && input.allowZhuyinRuby === true && unavailable.length > 0
+    if (unavailable.length && !useRuby) {
       const examples = [...new Set(unavailable.map(item => `${item.character}（${item.pinyin}）`))].slice(0, 6).join('、')
       return jsonResponse({
         code: 'BOPOMOFO_READING_UNAVAILABLE',
@@ -262,6 +264,16 @@ Deno.serve(async (req) => {
           chosen.set(choice.at, choice.index)
         }
       }
+    }
+
+    if (useRuby) {
+      const readings = characters.map((character, at) => {
+        if (!/\p{Script=Han}/u.test(character)) return ''
+        const verified = mandated.get(at)
+        if (verified) return pinyinToBopomofo(verified)
+        return readingsBy.get(character.codePointAt(0) as number)?.[chosen.get(at) ?? 0] || ''
+      })
+      return jsonResponse({ mode, annotationText: JSON.stringify({ scheme: ZHUYIN_RUBY_SCHEME, readings }), words: [] })
     }
 
     const annotated = characters

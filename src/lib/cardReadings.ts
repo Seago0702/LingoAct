@@ -1,3 +1,4 @@
+import { parseZhuyinRuby } from '../../supabase/functions/_shared/zhuyin-ruby.ts'
 import { presenterLookup } from './presenterI18n'
 import type { PresenterT } from './presenterI18n'
 import { requireSupabase } from './supabase'
@@ -67,12 +68,20 @@ export async function annotateCardDeck(input: {
     presenterToken: input.presenterToken,
     text: joined,
     mode: input.mode,
+    allowZhuyinRuby: true,
     ...(input.mode === 'pinyin' ? { granularity: 'words', headwords: true } as const : {}),
   })
 
+  const zhuyinRuby = input.mode === 'zhuyin' ? parseZhuyinRuby(marked.annotationText, joined) : null
   let perWord: string[]
   if (input.mode === 'zhuyin') {
-    perWord = marked.annotationText.split(SEPARATOR)
+    let at = 0
+    perWord = zhuyinRuby ? words.map(word => {
+      const length = [...word].length
+      const readings = zhuyinRuby.slice(at, at + length)
+      at += length + 1
+      return readings.filter(Boolean).join(' ')
+    }) : marked.annotationText.split(SEPARATOR)
   } else if (input.mode === 'furigana') {
     if (!marked.words?.length || marked.words.map(word => word.text).join('') !== joined) throw new Error(t('readingCountMismatch'))
     // Whole words such as 今日 have one contextual reading. Splitting that
@@ -107,7 +116,7 @@ export async function annotateCardDeck(input: {
   // 注音 needs a font the student's browser can load, cut here because the
   // source face is 17 MB and already on this machine. 拼音 needs none.
   let fontBase64 = ''
-  if (input.mode === 'zhuyin') {
+  if (input.mode === 'zhuyin' && !zhuyinRuby) {
     const subset = window.lingoActDesktop?.subsetBopomofoFont
     if (!subset) throw new Error(t('desktopOnlySubset'))
     const result = await subset(marked.annotationText)

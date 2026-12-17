@@ -123,3 +123,14 @@ test('Huayu listening and assessment receive the same lexical reading without ch
   assert.match(huayuGrammarUsage('只有......才......'), /不可缺少/)
   assert.equal(huayuGrammarUsage('English: present perfect'), '')
 })
+
+test('font-independent Bopomofo is validated against the original Han text', async () => {
+  const { parseZhuyinRuby, ZHUYIN_RUBY_SCHEME } = await import('../supabase/functions/_shared/zhuyin-ruby.ts')
+  const readings = ['ㄒㄩㄝˊ', 'ㄉㄠˋ', '']
+  const encode = (value) => JSON.stringify({ scheme: ZHUYIN_RUBY_SCHEME, readings: value })
+  assert.deepEqual(parseZhuyinRuby(encode(readings), '穴道。'), readings)
+  assert.deepEqual(parseZhuyinRuby(encode(['ㄒㄩㄝˊ', '˙ㄉㄜ']), '穴的'), ['ㄒㄩㄝˊ', '˙ㄉㄜ'])
+  assert.equal(parseZhuyinRuby(encode(readings), '穴道'), null)
+  assert.equal(parseZhuyinRuby(encode(readings), '穴a。'), null)
+  assert.equal(parseZhuyinRuby(encode(['xué', 'ㄉㄠˋ', '']), '穴道。'), null)
+})

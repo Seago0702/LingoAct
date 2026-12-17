@@ -424,13 +424,14 @@ export function ListeningStudioModal({
         // Marked up on the way out, not when the clip was made: only the two
         // teaching modes that deliberately show the transcript may carry its
         // reading. A comprehension quiz still receives neither text nor font.
-        if (!classicalVoice && readingAnnotation !== 'none' && (clip.annotation !== readingAnnotation || !clip.annotation_text || (readingAnnotation === 'zhuyin' && !clip.font_url)) && (teachingLanguage.startsWith('zh') || teachingLanguage === 'ja')) {
+        if (!classicalVoice && readingAnnotation !== 'none' && (clip.annotation !== readingAnnotation || !clip.annotation_text || (readingAnnotation === 'zhuyin' && !clip.font_url && !clip.annotation_text.startsWith('{'))) && (teachingLanguage.startsWith('zh') || teachingLanguage === 'ja')) {
           setBusy(t('annotating'))
           try {
             const marked = await annotateReading({
               sessionId, presenterToken, text: clip.transcript,
               mode: readingAnnotation as 'zhuyin' | 'pinyin' | 'furigana',
               accent,
+              allowZhuyinRuby: true,
               // 朗讀 and 聽力 show the sentence as prose, so it is spelled as
               // words the way a passage is.
               granularity: readingAnnotation === 'pinyin' || readingAnnotation === 'furigana' ? 'words' : 'characters',

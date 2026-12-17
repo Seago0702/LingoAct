@@ -1,3 +1,4 @@
+import { isBopomofoReading } from '../../supabase/functions/_shared/zhuyin-ruby.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Gauge, Headphones, Pause, Play } from '@phosphor-icons/react'
 import { englishTextRuns } from '../lib/englishText'
@@ -225,7 +226,7 @@ export function ListeningPlayer({ clip, questionId, replayLimit, prompt, reading
             {showTranscript && clip.language !== 'en' && Boolean(readingFontUrl || readingRuby?.length || readingWords?.length) && (
               <label className="listening-transcript-toggle">
                 <input checked={plainText} type="checkbox" onChange={(event) => setPlainText(event.target.checked)} />
-                <span>{participantText(locale, clip.language === 'ja' ? 'listeningHideFurigana' : readingRuby?.length || readingWords?.length ? 'listeningHidePinyin' : 'listeningHideZhuyin')}</span>
+                <span>{participantText(locale, clip.language === 'ja' ? 'listeningHideFurigana' : readingFontUrl || readingRuby?.some(isBopomofoReading) ? 'listeningHideZhuyin' : 'listeningHidePinyin')}</span>
               </label>
             )}
           </div>

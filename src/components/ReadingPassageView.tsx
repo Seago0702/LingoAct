@@ -1,3 +1,4 @@
+import { parseZhuyinRuby } from '../../supabase/functions/_shared/zhuyin-ruby.ts'
 import { guoyuSchoolAnnotationScope, parseGuoyuSchoolAnnotation } from '../../supabase/functions/_shared/guoyu-school-readings.ts'
 import { useReadingTranslation, type LearningCredentials } from '../lib/useReadingTranslation'
 import { uiText } from '../lib/uiText'
@@ -90,6 +91,8 @@ function perCharacter(passage: ReadingPassage): { glyphs: string[] | null; ruby:
   }
 
   if (passage.annotation !== 'zhuyin') return none
+  const ruby = parseZhuyinRuby(text, passage.body)
+  if (ruby) return { glyphs: null, ruby }
   const glyphs: string[] = []
   let current = ''
   for (const point of text) {

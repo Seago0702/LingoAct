@@ -1,3 +1,4 @@
+import { parseZhuyinRuby } from '../_shared/zhuyin-ruby.ts'
 import { huayuGrammarUsage } from '../_shared/huayu-context-rules.ts'
 import { reviewListeningScript, requireListeningReview } from '../_shared/listening-review.ts'
 import { hskReviewCeiling, hskStrictLevel, requireHskReview, reviewHsk } from '../_shared/hsk-review.ts'
@@ -2067,13 +2068,14 @@ Deno.serve(async (req) => {
         ? settleWords(input.annotationWords, String(clip.transcript || ''))
         : []
 
-      if (annotation === 'zhuyin' && !fontBase64) {
+      const zhuyinRuby = annotation === 'zhuyin' ? parseZhuyinRuby(annotationText, clip.transcript) : null
+      if (annotation === 'zhuyin' && !zhuyinRuby && !fontBase64) {
         return jsonResponse({ message: '注音標記需要一併提供字型子集。' }, 400)
       }
 
       let fontPath = null
       let fontUrl = null
-      if (annotation === 'zhuyin') {
+      if (annotation === 'zhuyin' && !zhuyinRuby) {
         const bytes = Uint8Array.from(atob(fontBase64), (character) => character.charCodeAt(0))
         if (bytes.length > 2 * 1024 * 1024) {
           return jsonResponse({ message: '字型子集過大，請縮短文字。' }, 413)
@@ -2163,9 +2165,11 @@ Deno.serve(async (req) => {
       // printing that list is how students ended up reading ["wǒ","měi",...].
       // It travels in reading_ruby instead and the prompt stays the sentence.
       const zhuyin = clip.annotation === 'zhuyin'
-      const readingText = zhuyin ? (clip.annotation_text || clip.transcript) : clip.transcript
+      const zhuyinRuby = zhuyin ? parseZhuyinRuby(clip.annotation_text || '', clip.transcript) : null
+      const readingText = zhuyin && !zhuyinRuby ? (clip.annotation_text || clip.transcript) : clip.transcript
       const promptText = audioOnly ? readingText.slice(0, 4000) : readAloud ? readingText.slice(0, 1000) : await rewritePrompt('listening comprehension', teacherPrompt)
-      let readingRuby: string[] | null = null
+      let readingRuby = (readAloud || audioOnly) && zhuyinRuby
+        ? zhuyinRuby.slice(0, [...promptText].length) : null
       if ((readAloud || audioOnly) && clip.annotation === 'pinyin' && clip.annotation_text) {
         try {
           const syllables = JSON.parse(clip.annotation_text)
@@ -3231,7 +3235,8 @@ Deno.serve(async (req) => {
         return jsonResponse({ message: '請先使用新版校訂課文注音。' }, 400)
       }
       let fontUrl: string | null = null
-      if (annotation === 'zhuyin' && !schoolZhuyin) {
+      const zhuyinRuby = annotation === 'zhuyin' && parseZhuyinRuby(annotationText, passageRow.body)
+      if (annotation === 'zhuyin' && !schoolZhuyin && !zhuyinRuby) {
         if (!fontBase64) return jsonResponse({ message: '注音標記需要一併提供字型子集。' }, 400)
         const bytes = Uint8Array.from(atob(fontBase64), (character) => character.charCodeAt(0))
         if (bytes.length > 2 * 1024 * 1024) {

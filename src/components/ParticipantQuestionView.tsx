@@ -1,3 +1,4 @@
+import { isBopomofoReading } from '../../supabase/functions/_shared/zhuyin-ruby.ts'
 import { activityNotice } from '../lib/classroomMessages'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -74,6 +75,7 @@ export function ParticipantQuestionView({ question, answer, imageUrl, audioBusy,
   const adapted = question.translations?.adapted
   const prompt = activityNotice(adapted?.prompt_text || question.prompt_text || fallbackTitle || participantText(locale, 'interactiveQuestion'), locale)
   // Something to put away: 注音 set into the font, or 拼音 above the line.
+  const hasZhuyin = Boolean(readingFamily || question.reading_ruby?.some(isBopomofoReading))
   const hasReading = Boolean(readingFamily || question.reading_words?.length || question.reading_ruby?.length)
   const translatedOptions = adapted?.options?.length === question.options.length ? adapted.options : question.options
   const displayAnswer = (value: string) => {
@@ -99,7 +101,7 @@ export function ParticipantQuestionView({ question, answer, imageUrl, audioBusy,
       {hasReading && (
         <label className="listening-transcript-toggle">
           <input checked={!showReading} type="checkbox" onChange={(event) => setShowReading(!event.target.checked)} />
-          <span>{participantText(locale, readingFamily ? 'listeningHideZhuyin' : 'listeningHidePinyin')}</span>
+          <span>{participantText(locale, hasZhuyin ? 'listeningHideZhuyin' : 'listeningHidePinyin')}</span>
         </label>
       )}
       {question.status !== 'active' && <p className="muted">{participantText(locale, 'questionEnded')}</p>}

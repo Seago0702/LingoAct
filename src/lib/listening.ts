@@ -170,6 +170,7 @@ export async function annotateReading(input: {
   // Request word-based 正詞法 for prose or isolated card headwords.
   granularity?: 'characters' | 'words'
   headwords?: boolean
+  allowZhuyinRuby?: boolean
   schoolPassage?: boolean
   vocabulary?: string[]
 }) {
@@ -192,7 +193,7 @@ export async function applyAnnotation(input: {
   annotationWords?: ReadingWord[]
 }, t: PresenterT = presenterLookup('zh-TW')) {
   let fontBase64 = ''
-  if (input.mode === 'zhuyin') {
+  if (input.mode === 'zhuyin' && !input.annotationText.startsWith('{')) {
     const subset = window.lingoActDesktop?.subsetBopomofoFont
     if (!subset) throw new Error(t('desktopOnlySubset'))
     const result = await subset(input.annotationText)

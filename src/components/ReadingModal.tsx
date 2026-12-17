@@ -293,7 +293,7 @@ export function ReadingModal({ open, sessionId, presenterToken, screenshotId, ca
         try {
           const marked = (annotationMode === 'furigana' && written.words?.length) || (annotationMode === 'pinyin' && reusableReadingWords(written.body, written.words))
             ? { annotationText: '', words: written.words }
-            : await annotateReading({ sessionId, presenterToken, text: written.body, mode: annotationMode, accent, granularity: annotationMode === 'furigana' || annotationMode === 'pinyin' ? 'words' : undefined, schoolPassage: Boolean(schoolScope), vocabulary: schoolScope === 'vocabulary' ? written.vocabulary?.map(({ word }) => word) : undefined })
+            : await annotateReading({ sessionId, presenterToken, text: written.body, mode: annotationMode, accent, granularity: annotationMode === 'furigana' || annotationMode === 'pinyin' ? 'words' : undefined, schoolPassage: Boolean(schoolScope), allowZhuyinRuby: true, vocabulary: schoolScope === 'vocabulary' ? written.vocabulary?.map(({ word }) => word) : undefined })
           await applyReadingAnnotation({
             sessionId,
             presenterToken,
