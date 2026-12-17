@@ -12,7 +12,7 @@ type Card = {
   accepted_answers: string[]
 }
 
-async function storeCardAudio(sessionId: string, card: Card, language: string) {
+async function storeCardAudio(sessionId: string, card: Card, language: string, huayu: boolean) {
   if (card.audio_url) return card.audio_url
   const word = card.prompt_is_word ? card.prompt_text : card.accepted_answers[0]
   if (!word) return null
@@ -27,13 +27,13 @@ async function storeCardAudio(sessionId: string, card: Card, language: string) {
   if (!claimed) return null
 
   try {
-  const hash = await contentHash(word, language, null, 'passage')
+  const hash = await contentHash(word, language, null, 'passage', [], [], undefined, huayu)
   const { data: existing } = await supabase.from('listening_clips')
     .select('public_url').eq('session_id', sessionId).eq('content_hash', hash).maybeSingle()
   let publicUrl = existing?.public_url || ''
 
   if (!publicUrl) {
-    const plan = buildVoicePlan('passage', language, null, [], [], word)
+    const plan = buildVoicePlan('passage', language, null, [], [], word, undefined, huayu)
     plan.instruction = `${plan.instruction} Pronounce only the supplied word or phrase once. Do not add any other words.`
     const pcm = await synthesize(word, plan)
     const wav = wavFromPcm(pcm)
@@ -86,8 +86,8 @@ async function prepareFlashcardAudio(sessionId: string, quizId: string, question
     if (error) throw error
     teachingTrack = data?.teaching_language
   }
-  const language = resolveTrack(teachingTrack).language
-  const results = await Promise.allSettled(cards.map((card) => storeCardAudio(sessionId, card, language)))
+  const track = resolveTrack(teachingTrack)
+  const results = await Promise.allSettled(cards.map((card) => storeCardAudio(sessionId, card, track.language, track.id === 'huayu')))
   const failed = results.filter((result) => result.status === 'rejected')
   if (failed.length) console.warn(`flashcard audio: ${failed.length}/${cards.length} clips failed`)
   if (!results.some((result) => result.status === 'fulfilled' && result.value)) return

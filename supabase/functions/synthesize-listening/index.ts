@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
     }
     const { data: classroom, error: classError } = await supabase.from('sessions').select('level_framework, teaching_language').eq('id', sessionId).single()
     if (classError) throw classError
+    const huayu = ['huayu', 'zh-tw', 'zh-cn'].includes(classroom.teaching_language) && classroom.level_framework !== 'hsk'
     if (classroom.level_framework === 'hsk') { language = 'zh-cn'; accent = 'putonghua'; script = 'simplified' }
 
     if (classroom.teaching_language === 'en') { language = 'en'; accent = speechAccent('en', accent); script = null }
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
     // Asking for the same words twice is the common case: a teacher tweaks a
     // question, not the passage. Returning the clip already paid for keeps the
     // second press of the button free.
-    const hash = await contentHash(transcript, language, accent, kind, speakers, speakerGenders, classicalVoice)
+    const hash = await contentHash(transcript, language, accent, kind, speakers, speakerGenders, classicalVoice, huayu)
     const existingQuery = supabase
       .from('listening_clips')
       .select('*')
@@ -117,7 +118,7 @@ Deno.serve(async (req) => {
           const audioResponse = await fetch(existing.public_url, { signal: AbortSignal.timeout(8_000) })
           if (!audioResponse.ok) throw new Error(`Stored audio returned ${audioResponse.status}.`)
           const storedWav = new Uint8Array(await audioResponse.arrayBuffer())
-          const cachedPlan = buildVoicePlan(existing.kind, existing.language, existing.voices?.accent || null, existing.voices?.speakers || [], existing.voices?.speakerGenders || [], existing.transcript, existing.voices?.classicalVoice)
+          const cachedPlan = buildVoicePlan(existing.kind, existing.language, existing.voices?.accent || null, existing.voices?.speakers || [], existing.voices?.speakerGenders || [], existing.transcript, existing.voices?.classicalVoice, huayu)
           const cues = await karaokeCues(storedWav, existing.transcript, existing.language, existing.duration_ms || 0, cachedPlan.speechText, cachedPlan.speakers)
           const { data: aligned, error: alignError } = await supabase.from('listening_clips')
             .update({ karaoke_cues: cues }).eq('id', existing.id).select('*').single()
@@ -136,7 +137,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ clip: existing, reused: true })
     }
 
-    const plan = buildVoicePlan(kind, language, accent, speakers, speakerGenders, transcript, classicalVoice)
+    const plan = buildVoicePlan(kind, language, accent, speakers, speakerGenders, transcript, classicalVoice, huayu)
     const pcm = await synthesize(transcript, plan)
     const wav = wavFromPcm(pcm)
     const clipDurationMs = durationMs(pcm.length)

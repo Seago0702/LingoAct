@@ -103,6 +103,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ mode: 'furigana', annotationText: '', words })
     }
     const hsk = classroom.level_framework === 'hsk'
+    const huayu = ['huayu', 'zh-tw', 'zh-cn'].includes(classroom.teaching_language) && !hsk
     if (hsk) { mode = 'pinyin'; accent = 'putonghua' }
 
     const characters = [...text]
@@ -117,7 +118,7 @@ Deno.serve(async (req) => {
               'Cut the text into words and give each word its Hanyu Pinyin reading.',
               'Annotate ONLY the text field. preceding_context and following_context are pronunciation hints: never include them in the output. Never change, omit, add or translate characters or punctuation in text.',
               attempt ? 'The previous segmentation did not reassemble to text. Copy every character of text exactly, including punctuation, and return ALL words in order.' : '',
-              hsk ? hskPinyinInstruction(chunk) : regionalPronunciationInstruction(chunk, accent),
+              hsk ? hskPinyinInstruction(chunk) : regionalPronunciationInstruction(chunk, accent, huayu),
               'Use word-based Hanyu Pinyin with tone marks. Capitalize proper names. Keep punctuation as separate entries with empty pinyin. Use context for polyphonic characters.',
               headwords ? 'These are independent flashcard headwords, one per line. Never join a span across a newline. Write a standalone common word in lowercase, e.g. 學校 → xuéxiào, 檔案 → dàng\'àn; capitalize actual proper names. Join syllables within a word, separate genuine phrases by word, and insert an apostrophe before a following a/o/e syllable within a word. Use GB/T 16159–2012 spelling with original dictionary tones (including yī and bù). Separate verbs from their objects (kàn diànyǐng), numbers from classifiers (sān gè), and sentence-final particles (ma).' : '',
             ].join('\n'),
@@ -136,7 +137,7 @@ Deno.serve(async (req) => {
         throw new Error(hsk ? '拼音分词与原文不一致，请重试。' : '拼音分詞與原文不一致，請重試。')
       }, headwords)
       const segmented = settleWords(parts.flat(), text, !headwords)
-      const words = hsk ? applyHskWordPinyin(segmented) : applyRegionalWordPinyin(text, segmented, accent, !headwords)
+      const words = hsk ? applyHskWordPinyin(segmented) : applyRegionalWordPinyin(text, segmented, accent, !headwords, huayu)
       if (!words.length) throw new Error('AI 標音的分詞對不上原文。')
       return jsonResponse({ mode, annotationText: '', words })
     }
@@ -150,7 +151,7 @@ Deno.serve(async (req) => {
           [
             'Give the Hanyu Pinyin reading of every character in the text, in order, one array entry per character.',
             'Use tone marks (nǐ hǎo), not tone numbers. Choose the reading the character takes in THIS context.',
-            hsk ? HSK_PRONUNCIATION : regionalPronunciationInstruction(text, accent),
+            hsk ? HSK_PRONUNCIATION : regionalPronunciationInstruction(text, accent, huayu),
             'For anything that is not a Han character — punctuation, spaces, Latin letters, digits, newlines — return an empty string in its slot.',
             'The array must contain exactly as many entries as the character count given.',
           ].join('\n'),
@@ -172,7 +173,7 @@ Deno.serve(async (req) => {
       // A misaligned array would put every reading over the wrong character, so
       // each chunk is validated before its readings are published.
       const readings = characters.map((_, index) => (typeof list[index] === 'string' ? list[index] : ''))
-      const aligned = hsk ? readings : applyRegionalPinyin(text, readings, accent)
+      const aligned = hsk ? readings : applyRegionalPinyin(text, readings, accent, huayu)
       return jsonResponse({ mode, annotationText: JSON.stringify(aligned), words: [] })
     }
 
@@ -205,7 +206,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ mode: 'zhuyin', annotationText: JSON.stringify({ scheme: 'guoyu-school-zhuyin', readings }), words: [] })
     }
 
-    const unavailable = unavailableRegionalBopomofoReadings(text, accent, readingsBy)
+    const unavailable = unavailableRegionalBopomofoReadings(text, accent, readingsBy, huayu)
     if (unavailable.length) {
       const examples = [...new Set(unavailable.map(item => `${item.character}（${item.pinyin}）`))].slice(0, 6).join('、')
       return jsonResponse({
@@ -214,14 +215,19 @@ Deno.serve(async (req) => {
       }, 422)
     }
 
-    // Only the ambiguous ones are worth a question.
+    const mandated = regionalPinyinOverrides(text, accent, huayu)
+    const chosen = new Map<number, number>()
+    // Pinned readings are already settled. The model only sees the unresolved
+    // glyph choices, and a response cannot replace a verified reading.
     const ambiguous: { at: number; character: string; candidates: string[] }[] = []
     characters.forEach((character, at) => {
       const readings = readingsBy.get(character.codePointAt(0) as number)
-      if (readings && readings.length > 1) ambiguous.push({ at, character, candidates: readings })
+      if (!readings || readings.length < 2) return
+      const reading = mandated.get(at)
+      if (reading) chosen.set(at, readings.indexOf(pinyinToBopomofo(reading)))
+      else ambiguous.push({ at, character, candidates: readings })
     })
 
-    let chosen = new Map<number, number>()
     if (ambiguous.length) {
       const result = await callAiJson(
         [
@@ -230,7 +236,7 @@ Deno.serve(async (req) => {
             : 'This passage must use official Taiwan Ministry of Education Guoyu readings.',
           'For each position listed in "positions", choose which of its candidate readings is correct IN THAT SENTENCE.',
           'Answer with the candidate index, counting from 0. You may only choose an index that is listed — never invent a reading.',
-          regionalPronunciationInstruction(text, accent),
+          regionalPronunciationInstruction(text, accent, huayu),
           'Return one entry per listed position, echoing its "at" value.',
         ].join('\n'),
         {
@@ -250,28 +256,11 @@ Deno.serve(async (req) => {
       const list = Array.isArray(choices) ? choices as { at: number; index: number }[] : []
 
       const byPosition = new Map(ambiguous.map((item) => [item.at, item.candidates.length]))
-      chosen = new Map(
-        list
-          .filter((choice) => {
-            const count = byPosition.get(choice.at)
-            // An index outside the font's list would select a glyph that is not
-            // there; falling back to the first reading is wrong less often than
-            // rendering nothing.
-            return typeof count === 'number' && Number.isInteger(choice.index) && choice.index >= 0 && choice.index < count
-          })
-          .map((choice) => [choice.at, choice.index]),
-      )
-
-      // The model still resolves ordinary context, but known cross-strait
-      // contrasts are deterministic. This is what keeps the visible reading in
-      // lockstep with the accent-specific instruction sent to TTS.
-      const mandated = regionalPinyinOverrides(text, accent)
-      for (const item of ambiguous) {
-        const pinyin = mandated.get(item.at)
-        if (!pinyin) continue
-        const expected = pinyinToBopomofo(pinyin)
-        const index = item.candidates.findIndex((reading) => reading === expected)
-        if (index >= 0) chosen.set(item.at, index)
+      for (const choice of list) {
+        const count = byPosition.get(choice.at)
+        if (typeof count === 'number' && Number.isInteger(choice.index) && choice.index >= 0 && choice.index < count) {
+          chosen.set(choice.at, choice.index)
+        }
       }
     }
 
@@ -285,7 +274,7 @@ Deno.serve(async (req) => {
     return jsonResponse({
       mode,
       annotationText: annotated,
-      polyphonic: ambiguous.length,
+      polyphonic: characters.filter(character => (readingsBy.get(character.codePointAt(0) as number)?.length ?? 0) > 1).length,
       decided: chosen.size,
     })
   } catch (error) {

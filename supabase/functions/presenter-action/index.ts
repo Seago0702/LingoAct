@@ -1,3 +1,4 @@
+import { huayuGrammarUsage } from '../_shared/huayu-context-rules.ts'
 import { reviewListeningScript, requireListeningReview } from '../_shared/listening-review.ts'
 import { hskReviewCeiling, hskStrictLevel, requireHskReview, reviewHsk } from '../_shared/hsk-review.ts'
 import { hotspotAreas, hotspotHits } from '../_shared/hotspot-scoring.ts'
@@ -3406,6 +3407,8 @@ Deno.serve(async (req) => {
       // deployment has never explained cost anything, and after a few lessons
       // that is almost none of them.
       if (passage.grammar.length) {
+        const huayu = ['huayu', 'zh-tw', 'zh-cn'].includes(classRow?.teaching_language || '') && classRow?.level_framework !== 'hsk'
+        const verified = new Map(passage.grammar.map(({ point }) => [point, huayu ? huayuGrammarUsage(point) : '']))
         const wanted = passage.grammar.map((entry) => entry.point)
         const { data: cached } = await supabase.from('grammar_notes')
           .select('point, locale, note').in('point', wanted)
@@ -3416,22 +3419,31 @@ Deno.serve(async (req) => {
           notes.set(row.point, existing)
         }
 
+        for (const [point, note] of verified) {
+          if (note) notes.set(point, { ...notes.get(point), zh_tw: note })
+        }
+
         const missing = passage.grammar.filter((entry) => (
           locales.some((locale) => !notes.get(entry.point)?.[locale])
         ))
         if (missing.length) {
           const written = await writeMissingGrammarNotes(
-            missing.map((entry) => ({ point: entry.point, level: entry.level, example: entry.example })),
+            missing.map((entry) => ({
+              point: entry.point, level: entry.level, example: entry.example,
+              verifiedUsage: verified.get(entry.point) || undefined,
+            })),
             locales,
           )
           const rows: Array<{ point: string; locale: string; note: string; level: number }> = []
           for (const entry of missing) {
             const note = written[entry.point]
             if (!note) continue
-            const merged = { ...(notes.get(entry.point) || {}), ...note }
+            const verifiedUsage = verified.get(entry.point)
+            const merged: Record<string, string> = { ...notes.get(entry.point), ...note }
+            if (verifiedUsage) merged.zh_tw = verifiedUsage
             notes.set(entry.point, merged)
             for (const locale of locales) {
-              if (note[locale]) rows.push({ point: entry.point, locale, note: note[locale], level: entry.level })
+              if (merged[locale]) rows.push({ point: entry.point, locale, note: merged[locale], level: entry.level })
             }
           }
           // Written for everyone, not for this class: another teacher on this

@@ -19,6 +19,8 @@ import { guidanceLanguageName, guidanceLanguages } from '../_shared/languages.ts
 import { cachedLearningTranslation, demandTranslationLocales, explanationSource, translateQuizFeedback, translateFileFeedback, translateAudioFeedback, type TranslationSource } from '../_shared/learning-translation.ts'
 import { classFeedbackSettings } from '../_shared/feedback-language.ts'
 import { classLevelInstruction } from '../_shared/teaching.ts'
+import { huayuReadAloudInstruction } from '../_shared/mandarin-pronunciation.ts'
+import { speechAccent, type MandarinAccent } from '../_shared/speech-accent.ts'
 import { prepareFlashcardAudioInBackground } from '../_shared/flashcard-audio.ts'
 import { quizGenerationFailed } from '../_shared/quiz-state.ts'
 import { participantTeachingCycle } from '../_shared/teaching-cycle.ts'
@@ -1412,13 +1414,17 @@ Deno.serve(async (req) => {
           audioMimeType: 'audio/wav',
         }
         let classInstruction = await classLevelInstruction(supabase, sessionId)
-        if (question.listening_clip_id) {
-          const { data: modelClip } = await supabase.from('listening_clips')
-            .select('language, voices').eq('id', question.listening_clip_id).eq('session_id', sessionId).maybeSingle()
-          if (modelClip?.language === 'en') {
-            const accent = modelClip.voices?.accent === 'british' ? 'British English' : 'American English'
-            classInstruction += `\nThe supplied model recording uses ${accent}. Discuss word stress, connected speech and intelligibility against that model. An intelligible accepted American or British variant is not a pronunciation error; describe a difference constructively rather than deducting marks for accent identity.`
-          }
+        const modelClip = question.listening_clip_id
+          ? (await supabase.from('listening_clips').select('language, voices, transcript')
+            .eq('id', question.listening_clip_id).eq('session_id', sessionId).maybeSingle()).data
+          : null
+        if (modelClip?.language === 'en') {
+          const accent = modelClip.voices?.accent === 'british' ? 'British English' : 'American English'
+          classInstruction += `\nThe supplied model recording uses ${accent}. Discuss word stress, connected speech and intelligibility against that model. An intelligible accepted American or British variant is not a pronunciation error; describe a difference constructively rather than deducting marks for accent identity.`
+        }
+        if (question.type === 'pronunciation' && ['huayu', 'zh-tw', 'zh-cn'].includes(activeSession.teaching_language || '') && !simplifiedRecording) {
+          const accent = speechAccent(modelClip?.language === 'zh-cn' ? 'zh-cn' : 'zh-tw', modelClip?.voices?.accent) as MandarinAccent
+          classInstruction += '\n' + huayuReadAloudInstruction(modelClip?.transcript || question.prompt_text || '', accent)
         }
         const feedbackSettings = await classFeedbackSettings(supabase, sessionId)
         let analysis = null

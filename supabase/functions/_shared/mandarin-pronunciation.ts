@@ -1,3 +1,5 @@
+import { HUAYU_DICTIONARY_READINGS } from './huayu-dictionary-readings.ts'
+
 // Regional Mandarin readings shared by the printed annotation and the voice.
 //
 // The contrast set is the differing entries in the cross-strait comparison at
@@ -13,6 +15,13 @@ export type MandarinAccent = 'standard_guoyu' | 'putonghua' | 'taiwanese'
 // which normally keeps the dictionary tones on 一 and 不: this is a language
 // teaching player whose ruby is followed by a karaoke cursor, so bù above a
 // syllable that is audibly bú teaches the wrong correspondence.
+const MAX_HUAYU_TERM_LENGTH = Math.max(...Array.from(HUAYU_DICTIONARY_READINGS.keys(), word => [...word].length))
+const SPOKEN_DIGIT = /^[〇零一二三四五六七八九]$/u
+
+function keepsYi(previous = '', following = '') {
+  return previous === '第' || SPOKEN_DIGIT.test(previous) || SPOKEN_DIGIT.test(following)
+}
+
 const SANDHI_BASES: Record<string, string[]> = {
   '一': ['yī', 'yí', 'yǐ', 'yì', 'yi'],
   '不': ['bū', 'bú', 'bǔ', 'bù', 'bu'],
@@ -58,16 +67,17 @@ function withTone(value: string, tone: number) {
   return value
 }
 
-function sandhiTone(character: string, nextTone: number, accent: MandarinAccent | null) {
+function sandhiTone(character: string, nextTone: number, accent: MandarinAccent | null, huayu: boolean) {
   if (character === '一') return nextTone === 4 ? 2 : nextTone >= 1 && nextTone <= 3 ? 4 : 1
   if (character === '不') return nextTone === 4 ? 2 : 4
+  if (huayu && (character === '七' || character === '八')) return 1
   if (!usesMainlandStandard(accent) && (character === '七' || character === '八')) {
     return nextTone === 4 ? 2 : nextTone >= 1 && nextTone <= 3 ? 4 : 1
   }
   return null
 }
 
-function applyCharacterSandhi(text: string, input: string[], accent: MandarinAccent | null) {
+function applyCharacterSandhi(text: string, input: string[], accent: MandarinAccent | null, huayu: boolean) {
   const characters = [...text]
   const output = [...input]
   const nextReading = (from: number) => {
@@ -79,14 +89,18 @@ function applyCharacterSandhi(text: string, input: string[], accent: MandarinAcc
   }
   for (let index = 0; index < characters.length; index += 1) {
     const character = characters[index]
-    if (character === '一' && index > 0 && characters[index - 1] === characters[index + 1]) {
+    if (huayu && character === '一' && keepsYi(characters[index - 1], characters[index + 1])) {
+      output[index] = withTone(output[index], 1)
+      continue
+    }
+    if ((character === '一' || huayu && character === '不') && index > 0 && characters[index - 1] === characters[index + 1]) {
       output[index] = withTone(output[index], 5)
       continue
     }
     if (!SANDHI_BASES[character] || !output[index]) continue
     const next = nextReading(index + 1)
     if (!next) continue
-    const wanted = sandhiTone(character, toneOf(next), accent)
+    const wanted = sandhiTone(character, toneOf(next), accent, huayu)
     if (wanted) output[index] = withTone(output[index], wanted)
   }
   // In an uninterrupted third-tone group, every syllable except the last is
@@ -98,12 +112,12 @@ function applyCharacterSandhi(text: string, input: string[], accent: MandarinAcc
   return output
 }
 
-type RuleSpec = { terms: string[]; offsets: number[]; taiwan: string; mainland: string; alternatives?: string[] }
+type RuleSpec = { terms: string[]; offsets: number[]; taiwan: string; mainland: string }
 type Rule = RuleSpec & { scope: 'character' | 'phrase'; preserveSpeechText?: boolean }
 type TaiwanRuleSpec = Omit<RuleSpec, 'mainland'>
 
-const rule = (terms: string, offsets: number | number[], taiwan: string, mainland: string, alternatives?: string[]): RuleSpec => ({
-  terms: terms.split('|'), offsets: Array.isArray(offsets) ? offsets : [offsets], taiwan, mainland, alternatives,
+const rule = (terms: string, offsets: number | number[], taiwan: string, mainland: string): RuleSpec => ({
+  terms: terms.split('|'), offsets: Array.isArray(offsets) ? offsets : [offsets], taiwan, mainland,
 })
 
 const taiwanRule = (terms: string, offsets: number | number[], taiwan: string): TaiwanRuleSpec => ({
@@ -188,7 +202,7 @@ const CHARACTER_RULES: RuleSpec[] = [
   rule('瑯琊|琅琊', 1, 'yé', 'yá'), rule('關卡|关卡', 1, 'kǎ', 'qiǎ'),
   rule('艘船', 0, 'sāo', 'sōu'), rule('幀數|帧数', 0, 'zhèng', 'zhēn'),
   rule('搖曳', 1, 'yì', 'yè'), rule('褪色', 0, 'tùn', 'tuì'),
-  rule('角色', 0, 'jiǎo', 'jué'), rule('液態|液态', 0, 'yì', 'yè'),
+  rule('角色', 0, 'jiǎo', 'jué'), rule('液態|液态', 0, 'yè', 'yè'),
   rule('乳酪', 1, 'luò', 'lào'), rule('聒噪', 0, 'guā', 'guō'),
 
   // Different tones.
@@ -210,16 +224,16 @@ const CHARACTER_RULES: RuleSpec[] = [
   rule('馴服|驯服', 0, 'xún', 'xùn'), rule('傳播|传播', 1, 'bò', 'bō'),
   rule('究竟', 0, 'jiù', 'jiū'), rule('蹬腳|蹬脚', 0, 'dèng', 'dēng'),
   rule('剽竊|剽窃', 0, 'piào', 'piāo'), rule('細菌|细菌', 1, 'jùn', 'jūn'),
-  rule('幾噸|几吨', 1, 'dùn', 'dūn'), rule('穴道', 0, 'xuè', 'xué'),
+  rule('幾噸|几吨', 1, 'dùn', 'dūn'), rule('穴道', 0, 'xué', 'xué'),
   rule('蒸餾|蒸馏', 1, 'liù', 'liú'), rule('常識|常识', 1, 'shì', 'shí'),
   rule('企業|企业', 0, 'qì', 'qǐ'), rule('辱罵|辱骂', 0, 'rù', 'rǔ'),
   rule('署名', 0, 'shù', 'shǔ'), rule('諷刺|讽刺', 0, 'fèng', 'fěng'),
   rule('舞蹈', 1, 'dào', 'dǎo'), rule('偽鈔|伪钞', 0, 'wèi', 'wěi'),
   rule('樸素|朴素', 0, 'pú', 'pǔ'), rule('儲備|储备', 0, 'chú', 'chǔ'),
-  rule('頭髮|头发', 1, 'fǎ', 'fà'), rule('悄悄', [0, 1], 'qiǎo', 'qiāo'),
+  rule('頭髮|头发', 1, 'fǎ', 'fa'), rule('悄悄', [0, 1], 'qiǎo', 'qiāo'),
   rule('茶坊', 1, 'fāng', 'fáng'), rule('綏靖|绥靖', 0, 'suī', 'suí'),
   rule('縛雞|缚鸡', 0, 'fú', 'fù'), rule('斂財|敛财', 0, 'liàn', 'liǎn'),
-  rule('矽谷|硅谷', 0, 'xì', 'xī'), rule('綜合|综合', 0, 'zòng', 'zōng'),
+  rule('矽谷', 0, 'xì', 'xī'), rule('硅谷', 0, 'guī', 'guī'), rule('綜合|综合', 0, 'zòng', 'zōng'),
   rule('偏頗|偏颇', 1, 'pǒ', 'pō'), rule('擁抱|拥抱', 0, 'yǒng', 'yōng'),
   rule('姣好', 0, 'jiǎo', 'jiāo'), rule('檔案|档案', 0, 'dǎng', 'dàng'),
   rule('菽麥|菽麦', 0, 'shú', 'shū'), rule('掇拾', 0, 'duó', 'duō'),
@@ -243,9 +257,9 @@ const POLYPHONE_RULES: RuleSpec[] = [
   rule('勝任|胜任', 0, 'shēng', 'shèng'), rule('老撾|老挝', 1, 'zhuā', 'wō'),
   rule('品質|品质', 1, 'zhí', 'zhì'), rule('弛緩|弛缓', 0, 'shǐ', 'chí'),
   rule('肉燥', 1, 'sào', 'zào'),
-  rule('女巫', 1, 'wú', 'wū'), rule('海參崴|海参崴', 2, 'wēi', 'wǎi'),
-  rule('崴腳|崴脚', 0, 'wēi', 'wǎi'), rule('古玩|珍玩', 1, 'wàn', 'wán'),
-  rule('玩世不恭', 0, 'wàn', 'wán'),
+  rule('女巫', 1, 'wū', 'wū'), rule('海參崴|海参崴', 2, 'wēi', 'wǎi'),
+  rule('崴腳|崴脚', 0, 'wēi', 'wǎi'), rule('古玩|珍玩', 1, 'wán', 'wán'),
+  rule('玩世不恭', 0, 'wán', 'wán'),
   rule('通緝|通缉', 1, 'qì', 'jī'),
   rule('緝麻|缉麻|緝拿歸案|缉拿归案', 0, 'qì', 'jī'),
   rule('戕害', 0, 'qiáng', 'qiāng'), rule('朝鮮|朝鲜', 1, 'xiān', 'xiǎn'),
@@ -268,25 +282,25 @@ const CROSS_STRAIT_RULES: Rule[] = [
 // https://dict.concised.moe.edu.tw/dictView.jsp?ID=3656
 // https://dict.concised.moe.edu.tw/dictView.jsp?ID=12986
 const SHARED_READING_RULES: RuleSpec[] = [
-  rule('俄羅斯|俄罗斯', 0, 'é', 'é', ['è']),
-  rule('模範|模范', 0, 'mó', 'mó', ['mú']),
-  rule('和平', 0, 'hé', 'hé', ['hàn']),
-  rule('附和|應和|应和', 1, 'hè', 'hè', ['hé', 'hàn']),
-  rule('和牌', 0, 'hú', 'hú', ['hé', 'hàn']),
-  rule('暖和', 1, 'huo', 'huo', ['hé', 'hàn', 'huò']),
-  rule('咋舌', 0, 'zé', 'zé', ['zhā']), rule('咋了', 0, 'zǎ', 'zǎ', ['zé', 'zhā']),
-  rule('依山傍水', 1, 'bàng', 'bàng', ['bāng']),
-  rule('勝利|胜利', 0, 'shèng', 'shèng', ['shēng']),
-  rule('人質|人质', 1, 'zhì', 'zhì', ['zhí']),
-  rule('鬆弛|松弛', 1, 'chí', 'chí', ['shǐ']),
-  rule('乾燥|干燥', 1, 'zào', 'zào', ['sào']),
-  rule('巫術|巫术', 0, 'wū', 'wū', ['wú']),
-  rule('玩笑|玩耍', 0, 'wán', 'wán', ['wàn']),
-  rule('方法|法律', 0, 'fǎ', 'fǎ', ['fà']),
-  rule('搜括', 1, 'guā', 'guā', ['kuò']),
-  rule('乘車|乘车|乘法', 0, 'chéng', 'chéng', ['shèng']),
-  rule('吃飯|吃饭', 0, 'chī', 'chī', ['jí']),
-  rule('沒轍|没辙', 1, 'zhé', 'zhé', ['chè']),
+  rule('俄羅斯|俄罗斯', 0, 'é', 'é'),
+  rule('模範|模范', 0, 'mó', 'mó'),
+  rule('和平', 0, 'hé', 'hé'),
+  rule('附和|應和|应和', 1, 'hè', 'hè'),
+  rule('和牌', 0, 'hú', 'hú'),
+  rule('暖和', 1, 'huo', 'huo'),
+  rule('咋舌', 0, 'zé', 'zé'), rule('咋了', 0, 'zǎ', 'zǎ'),
+  rule('依山傍水', 2, 'bàng', 'bàng'),
+  rule('勝利|胜利', 0, 'shèng', 'shèng'),
+  rule('人質|人质', 1, 'zhì', 'zhì'),
+  rule('鬆弛|松弛', 1, 'chí', 'chí'),
+  rule('乾燥|干燥', 1, 'zào', 'zào'),
+  rule('巫術|巫术', 0, 'wū', 'wū'),
+  rule('玩笑|玩耍', 0, 'wán', 'wán'),
+  rule('方法', 1, 'fǎ', 'fǎ'), rule('法律', 0, 'fǎ', 'fǎ'),
+  rule('搜括', 1, 'guā', 'kuò'),
+  rule('乘車|乘车|乘法', 0, 'chéng', 'chéng'),
+  rule('吃飯|吃饭', 0, 'chī', 'chī'),
+  rule('沒轍|没辙', 1, 'zhé', 'zhé'),
 ]
 
 export function usesMainlandStandard(accent: MandarinAccent | null) {
@@ -323,14 +337,61 @@ function matchingRules(text: string, accent: MandarinAccent | null) {
   })
 }
 
-export function regionalPronunciationInstruction(text: string, accent: MandarinAccent | null) {
+type PronunciationTarget = { reading: string; term: string; width: number }
+
+function pronunciationTargets(text: string, accent: MandarinAccent | null, huayu: boolean) {
+  const characters = [...text]
+  const targets = new Map<number, PronunciationTarget>()
   const mainland = usesMainlandStandard(accent)
-  const details = matchingRules(text, accent).flatMap((entry) => entry.offsets.map((offset) => {
-    const reading = mainland ? entry.mainland : entry.taiwan
-    return `In 「${entry.term}」, pronounce 「${[...entry.term][offset]}」 as ${reading}.`
-  }))
-  const standard = regionalStandardInstruction(accent)
-  return details.length ? `${standard} Mandatory readings for this text: ${[...new Set(details)].join(' ')}` : standard
+  const { protectedHe } = heContextIndexes(text)
+  for (const entry of matchingRules(text, accent)) {
+    let from = 0
+    while (from < text.length) {
+      const found = text.indexOf(entry.term, from)
+      if (found < 0) break
+      const start = [...text.slice(0, found)].length
+      for (const offset of entry.offsets) {
+        targets.set(start + offset, { reading: mainland ? entry.mainland : entry.taiwan, term: entry.term, width: [...entry.term].length })
+      }
+      from = found + entry.term.length
+    }
+  }
+  characters.forEach((character, index) => {
+    if (character === '和' && !protectedHe.has(index)) targets.set(index, { reading: mainland ? 'hé' : 'hàn', term: character, width: 1 })
+  })
+  if (!huayu || mainland) return targets
+  // Start with the longest exact match at each position. A shorter lexical
+  // item must not displace the context that established a longer item's sound.
+  for (let start = 0; start < characters.length; start += 1) {
+    for (let width = Math.min(MAX_HUAYU_TERM_LENGTH, characters.length - start); width >= 2; width -= 1) {
+      const term = characters.slice(start, start + width).join('')
+      const wholeWord = HUAYU_DICTIONARY_READINGS.get(term)
+      if (!wholeWord) continue
+      wholeWord.split(' ').forEach((reading, offset) => {
+        const index = start + offset
+        if ((targets.get(index)?.width ?? 0) <= width) targets.set(index, { reading, term, width })
+      })
+      break
+    }
+  }
+  return targets
+}
+
+export function regionalPronunciationInstruction(text: string, accent: MandarinAccent | null, huayu = false) {
+  const characters = [...text]
+  const details = [...pronunciationTargets(text, accent, huayu)].map(([index, target]) =>
+    `In 「${target.term}」, pronounce 「${characters[index]}」 as ${target.reading}.`)
+  const standard = huayu && !usesMainlandStandard(accent)
+    ? 'Use current teaching readings from the Taiwan Ministry of Education Concised Mandarin Chinese Dictionary. These are citation readings; in connected speech apply natural tone sandhi, including 一、不 and third tones. Keep 一 at its citation tone in ordinals and digit sequences. 七 and 八 ordinarily keep qī and bā. In rapid speech, 一 or 不 between repeated verbs may be light.'
+    : regionalStandardInstruction(accent)
+  return details.length ? `${standard} Mandatory lexical readings for this text: ${[...new Set(details)].join(' ')}` : standard
+}
+
+export function huayuReadAloudInstruction(reference: string, accent: MandarinAccent) {
+  return [
+    regionalPronunciationInstruction(reference.replace(/\p{Variation_Selector}/gu, ''), accent, true),
+    'Use the selected model accent for instructional comparison. Treat regular connected-speech sandhi and accepted lexical variants as valid. Describe an error only with audible evidence from the recording; the reference describes expected readings and is not a transcript of what the learner said.',
+  ].join('\n')
 }
 
 // Gemini's style prompt is not a phoneme contract. It can repeat the requested
@@ -434,25 +495,10 @@ export function regionalSpeechText(text: string, accent: MandarinAccent | null) 
   return characters.join('')
 }
 
-export function applyRegionalPinyin(text: string, syllables: string[], accent: MandarinAccent | null) {
+export function applyRegionalPinyin(text: string, syllables: string[], accent: MandarinAccent | null, huayu = false) {
   const output = [...syllables]
-  const characters = [...text]
-  const mainland = usesMainlandStandard(accent)
-  for (const entry of matchingRules(text, accent)) {
-    let from = 0
-    while (from <= text.length) {
-      const found = text.indexOf(entry.term, from)
-      if (found < 0) break
-      const start = [...text.slice(0, found)].length
-      for (const offset of entry.offsets) output[start + offset] = mainland ? entry.mainland : entry.taiwan
-      from = found + entry.term.length
-    }
-  }
-  const { protectedHe } = heContextIndexes(text)
-  characters.forEach((character, index) => {
-    if (character === '和' && !protectedHe.has(index)) output[index] = mainland ? 'hé' : 'hàn'
-  })
-  return applyCharacterSandhi(text, output, accent)
+  for (const [index, target] of pronunciationTargets(text, accent, huayu)) output[index] = target.reading
+  return applyCharacterSandhi(text, output, accent, huayu)
 }
 
 function markedToneOffsets(value: string) {
@@ -473,7 +519,7 @@ function changeMarkedVowel(value: string, at: number, tone: number) {
   return `${value.slice(0, at)}${cased}${value.slice(at + 1)}`
 }
 
-function applyWordSandhi<T extends { text: string; pinyin: string }>(input: T[], accent: MandarinAccent | null): T[] {
+function applyWordSandhi<T extends { text: string; pinyin: string }>(input: T[], accent: MandarinAccent | null, huayu: boolean): T[] {
   const words = input.map((word) => ({ ...word }))
   const nextTone = (wordIndex: number, after: number) => {
     const own = markedToneOffsets(words[wordIndex].pinyin).find((mark) => mark.at > after)
@@ -500,10 +546,11 @@ function applyWordSandhi<T extends { text: string; pinyin: string }>(input: T[],
         .sort((left, right) => left.at - right.at)[0]
       if (!found) continue
       const original = word.pinyin.slice(found.at, found.at + found.candidate.length)
-      const repeatedVerb = character === '一'
-        && characterIndex > 0
-        && [...word.text][characterIndex - 1] === [...word.text][characterIndex + 1]
-      const wanted = repeatedVerb ? 5 : sandhiTone(character, nextTone(wordIndex, found.at + found.candidate.length - 1), accent)
+      const previous = [...word.text][characterIndex - 1] ?? [...(words[wordIndex - 1]?.text ?? '')].at(-1)
+      const following = [...word.text][characterIndex + 1] ?? [...(words[wordIndex + 1]?.text ?? '')][0]
+      const repeatedVerb = (character === '一' || huayu && character === '不') && previous && previous === following
+      const wanted = huayu && character === '一' && keepsYi(previous, following) ? 1
+        : repeatedVerb ? 5 : sandhiTone(character, nextTone(wordIndex, found.at + found.candidate.length - 1), accent, huayu)
       if (wanted) {
         const replacement = withTone(original, wanted)
         word.pinyin = `${word.pinyin.slice(0, found.at)}${replacement}${word.pinyin.slice(found.at + found.candidate.length)}`
@@ -540,62 +587,69 @@ function applyWordSandhi<T extends { text: string; pinyin: string }>(input: T[],
 // regional reading of standalone 和 deterministic without guessing from the
 // neighbouring characters: 和 is one word when it means and/with, but part of
 // 和平、溫和、和尚 or 和麵 in its other senses.
-export function applyRegionalWordPinyin<T extends { text: string; pinyin: string }>(text: string, words: T[], accent: MandarinAccent | null, applySandhi = true): T[] {
-  const mainland = usesMainlandStandard(accent)
-  const { protectedHe } = heContextIndexes(text)
-  const targets = new Map<number, { wanted: string; alternatives: string[] }>()
-  for (const entry of matchingRules(text, accent)) {
-    let from = 0
-    while (from <= text.length) {
-      const found = text.indexOf(entry.term, from)
-      if (found < 0) break
-      const start = [...text.slice(0, found)].length
-      for (const offset of entry.offsets) {
-        targets.set(start + offset, {
-          wanted: mainland ? entry.mainland : entry.taiwan,
-          alternatives: [entry.taiwan, entry.mainland, ...(entry.alternatives || [])],
-        })
+// Try exact syllable alignment. A prefix like fā in fāng or yì at the
+// wrong character position must never be edited as though it were a syllable.
+function alignPinyin(pinyin: string, count: number): string[] | null {
+  const parts = pinyin.normalize('NFC').split(/[\s'’]+/u)
+  if (parts.some(part => !part) || parts.length > count) return null
+  const memo = new Map<string, string[][]>()
+  const split = (partIndex: number, start: number, left: number): string[][] => {
+    if (partIndex === parts.length) return left === 0 ? [[]] : []
+    if (left <= 0) return []
+    const key = `${partIndex}:${start}:${left}`
+    const cached = memo.get(key)
+    if (cached) return cached
+    const part = parts[partIndex]
+    const matches: string[][] = []
+    for (let end = start + 1; end <= Math.min(part.length, start + 6); end += 1) {
+      const candidate = part.slice(start, end)
+      if (markedToneOffsets(candidate).length > 1 || !pinyinToBopomofo(candidate)) continue
+      // A/o/e starts need an apostrophe in a joined spelling.
+      if (start > 0 && /^[aāáǎàoōóǒòeēéěè]/iu.test(candidate)) continue
+      const rest = end === part.length ? split(partIndex + 1, 0, left - 1) : split(partIndex, end, left - 1)
+      for (const tail of rest) {
+        matches.push([candidate, ...tail])
+        if (matches.length === 2) break
       }
-      from = found + entry.term.length
+      if (matches.length === 2) break
     }
+    memo.set(key, matches)
+    return matches
   }
+  const matches = split(0, 0, count)
+  return matches.length === 1 ? matches[0] : null
+}
 
+function spellPinyin(syllables: string[], original: string) {
+  const joined = syllables.map((syllable, index) => index > 0 && /^[aāáǎàoōóǒòeēéěè]/iu.test(syllable)
+    ? `'${syllable}` : syllable).join('')
+  return /^\p{Lu}/u.test(original) ? joined[0].toUpperCase() + joined.slice(1) : joined
+}
+
+export function applyRegionalWordPinyin<T extends { text: string; pinyin: string }>(text: string, words: T[], accent: MandarinAccent | null, applySandhi = true, huayu = false): T[] {
+  const targets = pronunciationTargets(text, accent, huayu)
+  const { protectedHe } = heContextIndexes(text)
+  const mainland = usesMainlandStandard(accent)
   let cursor = 0
   const regional = words.map((word) => {
     const length = [...word.text].length
-    let pinyin = word.pinyin
-    // Segmentation settles the ambiguous conjunction without guessing: 和 is
-    // one word here, while the same character in 和平 or 溫和 is not.
-    if (word.text === '和' && !protectedHe.has(cursor)) {
-      const wanted = mainland ? 'hé' : 'hàn'
-      targets.set(cursor, { wanted, alternatives: ['hàn', 'hé'] })
-    }
-    for (let at = cursor; at < cursor + length; at += 1) {
-      const target = targets.get(at)
-      if (!target) continue
-      const lowered = pinyin.toLocaleLowerCase()
-      const found = target.alternatives
-        .map((candidate) => ({ candidate, at: lowered.indexOf(candidate.toLocaleLowerCase()) }))
-        .find((candidate) => candidate.at >= 0)
-      if (found) {
-        const original = pinyin.slice(found.at, found.at + found.candidate.length)
-        const wanted = /^\p{Lu}/u.test(original)
-          ? target.wanted.charAt(0).toUpperCase() + target.wanted.slice(1)
-          : target.wanted
-        pinyin = `${pinyin.slice(0, found.at)}${wanted}${pinyin.slice(found.at + found.candidate.length)}`
-      } else if (length === 1) {
-        pinyin = /^\p{Lu}/u.test(pinyin)
-          ? target.wanted.charAt(0).toUpperCase() + target.wanted.slice(1)
-          : target.wanted
-      }
-    }
+    const start = cursor
     cursor += length
+    if (word.text === '和' && !protectedHe.has(start)) {
+      targets.set(start, { reading: mainland ? 'hé' : 'hàn', term: word.text, width: 1 })
+    }
+    const readings = Array.from({ length }, (_, offset) => targets.get(start + offset)?.reading)
+    if (!readings.some(Boolean)) return word
+    const original = readings.every(Boolean) ? [] : alignPinyin(word.pinyin, length)
+    if (!original) return word
+    const pinyin = spellPinyin(readings.map((reading, index) => reading ?? original[index]), word.pinyin)
     return pinyin === word.pinyin ? word : { ...word, pinyin }
   })
-  return applySandhi ? applyWordSandhi(regional, accent) : regional
+  return applySandhi ? applyWordSandhi(regional, accent, huayu) : regional
 }
 
-export function regionalPinyinOverrides(text: string, accent: MandarinAccent | null) {
+export function regionalPinyinOverrides(text: string, accent: MandarinAccent | null, huayu = false) {
+  if (huayu) return new Map([...pronunciationTargets(text, accent, true)].map(([index, target]) => [index, target.reading]))
   const blank = [...text].map(() => '')
   return new Map(applyRegionalPinyin(text, blank, accent)
     .map((reading, at) => [at, reading] as const)
@@ -609,9 +663,10 @@ export function unavailableRegionalBopomofoReadings(
   text: string,
   accent: MandarinAccent | null,
   readingsBy: ReadonlyMap<number, readonly string[]>,
+  huayu = false,
 ) {
   const characters = [...text]
-  return [...regionalPinyinOverrides(text, accent)].flatMap(([at, pinyin]) => {
+  return [...regionalPinyinOverrides(text, accent, huayu)].flatMap(([at, pinyin]) => {
     const character = characters[at]
     const candidates = readingsBy.get(character.codePointAt(0) as number) || []
     return candidates.includes(pinyinToBopomofo(pinyin)) ? [] : [{ at, character, pinyin }]
@@ -680,6 +735,9 @@ export function pinyinToBopomofo(value: string) {
   let final = plain.slice(initialKey.length)
   if (['j', 'q', 'x'].includes(initialKey) && final.startsWith('u')) final = `ü${final.slice(1)}`
   if (['zh', 'ch', 'sh', 'r', 'z', 'c', 's'].includes(initialKey) && final === 'i') final = ''
-  const body = `${initial?.[1] || ''}${FINALS[final] || (final === 'iai' ? 'ㄧㄞ' : '')}`
+  const apical = ['zh', 'ch', 'sh', 'r', 'z', 'c', 's'].includes(initialKey) && /^[zcsr]h?i$/u.test(plain)
+  const vowel = FINALS[final] || (final === 'iai' ? 'ㄧㄞ' : '')
+  if (!vowel && !apical) return ''
+  const body = `${initial?.[1] || ''}${vowel}`
   return tone === '˙' ? `${tone}${body}` : `${body}${tone}`
 }

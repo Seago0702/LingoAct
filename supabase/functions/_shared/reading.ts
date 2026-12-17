@@ -461,6 +461,7 @@ export async function generateReadingPassage(input: ReadingInput): Promise<Readi
   if (resolveTrack(input.teachingLanguage).language === 'ja') return generateJapaneseReading(input)
   if (input.levelFramework === 'hsk' && !hskLevelOf(input.levelFramework, input.levelCode)) throw new Error('An HSK level is required for reading.')
   const hsk = input.levelFramework === 'hsk'
+  const huayu = resolveTrack(input.teachingLanguage).id === 'huayu' && !hsk
   const tbcl = hsk ? hskLevelOf(input.levelFramework, input.levelCode) : tbclLevelOf(input.levelFramework, input.levelCode)
   const lookup = hsk ? hskWordLevel : wordLevel
   const checkWords = hsk ? hskOverLevelWords : overLevelWords
@@ -489,7 +490,7 @@ export async function generateReadingPassage(input: ReadingInput): Promise<Readi
     input.image
       ? '附上的圖片就是教師提供的素材。如果圖片上是文字（課本頁面、投影片、公告），請把它當作要改寫的原文；如果圖片是照片或插圖，請把它當作這篇文章要描述或討論的對象。不要描述圖片的排版或畫質，只用它的內容。'
       : '',
-    hsk ? hskPinyinInstruction(`${input.source}\n${input.direction}`) : regionalPronunciationInstruction(`${input.source}\n${input.direction}`, input.accent as MandarinAccent),
+    hsk ? hskPinyinInstruction(`${input.source}\n${input.direction}`) : regionalPronunciationInstruction(`${input.source}\n${input.direction}`, input.accent as MandarinAccent, huayu),
     ...orthographyRules('body'),
     `grammar: the structures worth pointing out, each named EXACTLY as it appears in this list and not otherwise: ${menu.join('、')}.`,
     'For each grammar point give span: the exact stretch of the passage, copied character for character, where the pattern appears. If you cannot copy it exactly, leave the point out.',
@@ -558,7 +559,7 @@ export async function generateReadingPassage(input: ReadingInput): Promise<Readi
   // sentence-ordering chunks are: joining the pieces must give the body back.
   // A list that does not reassemble would put the readings over the wrong
   // words and mark words the passage does not contain.
-  const words = hsk ? applyHskWordPinyin(settleWords(output.words, body)) : applyRegionalWordPinyin(body, settleWords(output.words, body), input.accent as MandarinAccent)
+  const words = hsk ? applyHskWordPinyin(settleWords(output.words, body)) : applyRegionalWordPinyin(body, settleWords(output.words, body), input.accent as MandarinAccent, true, huayu)
 
   // 國教院's list decides which of them are new, and a second call says what
   // they mean. If the model's readings do not align, tokenize the actual body
@@ -709,7 +710,7 @@ async function generateEnglishReading(input: ReadingInput): Promise<ReadingPassa
 // them together, and only for the ones actually missing — so a class on its
 // tenth passage almost never makes this call at all.
 export async function writeMissingGrammarNotes(
-  points: Array<{ point: string; level: number; example: string }>,
+  points: Array<{ point: string; level: number; example: string; verifiedUsage?: string }>,
   locales: string[],
 ): Promise<Record<string, ReadingAnnotationGloss>> {
   if (!points.length) return {}
@@ -742,6 +743,7 @@ export async function writeMissingGrammarNotes(
     [
       points.every((entry) => entry.point.startsWith('Japanese: ')) ? 'Explain Japanese grammar to learners in each requested guidance language. These are editorial teaching categories, not official JLPT lists or Chinese grammar. Preserve Japanese patterns and illustrate their actual usage; do not invent an official example.' : points.every((entry) => entry.point.startsWith('English: ')) ? 'You explain English grammar to language learners. These are LingoAct teaching categories with examples from the passage, not official HSK or TBCL grammar. Explain in each requested guidance language, retaining English words and patterns as English.' : '你是華語文法說明助理。下面是臺灣華語文能力基準的語法點，每一個附了官方例句。',
       '請為每一個語法點寫一到兩句說明：這個句型在做什麼、什麼時候用。寫給學語言的人看，不是寫給語言學家看。',
+      '若有 verifiedUsage，請依它的語境與語義區別撰寫各語言的說明。',
       '用每一個要求的語言各寫一份，意思相同。不要重述例句，不要加上級別或術語。',
     ].join('\n'),
     { points, languages: locales },

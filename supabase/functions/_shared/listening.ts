@@ -91,6 +91,7 @@ export function buildVoicePlan(
   speakerGenders: SpeakerGender[] = [],
   text = '',
   classicalVoice?: ClassicalVoice,
+  huayu = false,
 ): VoicePlan {
   accentChoice = speechAccent(language, accentChoice)
   const mandarinAccent = speechAccent(language.startsWith('zh') ? language : 'zh-tw', accentChoice) as ChineseAccent
@@ -99,7 +100,7 @@ export function buildVoicePlan(
     ? accentChoice === 'british' ? 'en-GB' : 'en-US'
     : undefined
   const pronunciation = language === 'zh-cn' ? 'Use standard Mainland Putonghua. Do not use Taiwan pronunciation or cross-strait vocabulary substitutions.'
-    : language.startsWith('zh') ? regionalPronunciationInstruction(text, mandarinAccent)
+    : language.startsWith('zh') ? regionalPronunciationInstruction(text, mandarinAccent, huayu)
       : language.startsWith('en') ? englishPronunciationInstruction(accentChoice === 'british' ? 'british' : 'american')
         : language === 'ja' ? 'Read in natural standard Japanese. Preserve long vowels, small っ, ん, contracted sounds and natural mora timing. Pronounce particles は, へ and を in context. Keep all supplied words unchanged; do not read ruby, romaji or explanations aloud.' : ''
   let speechText = language.startsWith('zh') && language !== 'zh-cn' ? regionalSpeechText(text, mandarinAccent) : text
@@ -598,8 +599,9 @@ export async function contentHash(
   speakers: string[] = [],
   speakerGenders: SpeakerGender[] = [],
   classicalVoice?: ClassicalVoice,
+  huayu = false,
 ) {
-  const plan = buildVoicePlan(kind, language, accent, speakers, speakerGenders, text, classicalVoice)
+  const plan = buildVoicePlan(kind, language, accent, speakers, speakerGenders, text, classicalVoice, huayu)
   const parts = [
     SPEECH_RECIPE_VERSION, ...(plan.locale ? [plan.locale] : []), kind, language, accent || '', speakers.join('|'),
     speakerGenders.join('|'), text, plan.instruction, plan.speechText,
