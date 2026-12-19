@@ -200,7 +200,7 @@ export function CustomQuizResult({ anonymousEnabled, writingContext, question, r
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [expanded])
 
-  if (!results) {
+  if (!results || (results.quiz && results.quiz.question_id !== question.id)) {
     return <section className="panel result-panel"><p className="muted">{t('loadingQuiz')}</p></section>
   }
   if (!results.quiz) {

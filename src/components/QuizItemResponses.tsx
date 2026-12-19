@@ -7,13 +7,15 @@ export function QuizItemResponses({ results, itemId, anonymousEnabled }: { resul
   const locale = usePresenterLocale(), t = usePresenterText()
   const stats = quizItemStats(results, itemId)
   const item = results.items.find(entry => entry.id === itemId)
+  // Teachers need the submitted text while AI grading is still pending.
+  const showSubmittedAnswers = item?.type === 'short_answer' && stats.students.some(student => Boolean(student.answer))
   return <div className="quiz-item-responses">
     <p className="muted">{classroomMessage(locale, 'itemStats', { correct: stats.correct, wrong: stats.wrong.length, pending: stats.pending, missing: stats.missing })}</p>
     {stats.wrong.length > 0 && <details>
       <summary>{classroomMessage(locale, 'needsSupport', { n: stats.wrong.length })}</summary>
       <ul>{stats.wrong.map(student => <li key={student.attempt.id}>{anonymousEnabled ? t('anonymousStudent', { n: student.index + 1 }) : student.attempt.participant_name}</li>)}</ul>
     </details>}
-    {stats.students.length > 0 && <details>
+    {stats.students.length > 0 && <details open={showSubmittedAnswers}>
       <summary>{classroomMessage(locale, 'studentAnswers', { n: stats.students.length })}</summary>
       <div className="quiz-item-student-list">{stats.students.map(student => <article key={student.attempt.id}>
         <header><strong>{anonymousEnabled ? t('anonymousStudent', { n: student.index + 1 }) : student.attempt.participant_name}</strong>

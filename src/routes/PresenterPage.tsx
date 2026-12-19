@@ -2383,6 +2383,7 @@ export function PresenterPage() {
         }}>{t('reuseClassAudio')}</button>}
         {question?.type === 'custom_quiz' ? (
           <CustomQuizResult
+            key={question.id}
             writingContext={{ track: session.teaching_language, framework: session.level_framework, level: session.level_code }}
             anonymousEnabled={session.anonymous_enabled}
             isCurrentQuestion={question?.id === session.current_question_id}
