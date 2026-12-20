@@ -123,7 +123,11 @@ if (supabase) {
       }
       const response = await original.call(this, name, options)
       const id = (response.data as {sessionId?:string}|null)?.sessionId
-      if (scope && group?.strict && id) scope.bindCourse(id,group)
+      if (scope && group && id) {
+        scope.bindCourse(id,group)
+        const exam=await import('../components/examLogic')
+        exam.bindPaper(id,group)
+      }
       return response
     } as Invoke
     prototype.__lingoActOwnerKey = true
