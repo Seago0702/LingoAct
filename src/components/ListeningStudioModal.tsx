@@ -149,7 +149,7 @@ export function ListeningStudioModal({
   initialClipId,
   recentClipIds = [],
   initialKind = 'passage',
-  initialAccent = 'standard_guoyu',
+  initialAccent,
   initialReplayLimit = null,
   initialPrepareSeconds = null,
   initialAnswerSeconds = null,
@@ -204,7 +204,7 @@ export function ListeningStudioModal({
     setTranscript(teachingTrack === 'en' ? '' : initialTranscript)
     setKind(initialKind)
     setPreparedTextKind(null)
-    setAccent(speechAccent(levelFramework === 'hsk' ? 'zh-cn' : teachingLanguage, initialAccent))
+    setAccent(speechAccent(levelFramework === 'hsk' ? 'zh-cn' : teachingLanguage, initialAccent ?? (levelFramework === 'tocfl' ? 'taiwanese' : 'standard_guoyu')))
     setReplayLimit(initialReplayLimit)
     setPrepareSeconds(initialPrepareSeconds)
     setAnswerSeconds(initialAnswerSeconds)

@@ -1,0 +1,16 @@
+.presenter-new-page:has(.huayu-tools) { flex-direction: column; gap: 12px; }
+.huayu-tools { width: min(100%, 520px); display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; color: #68204d; }
+.huayu-tools dialog { width: min(94vw,720px); max-height: 88vh; border: 0; border-radius: 20px; background: white; color: #242134; padding: clamp(16px,4vw,32px); margin:auto; text-align: left; line-height: 1.6; }
+.huayu-tools dialog::backdrop { background: #1f132a80; }
+.huayu-tools header,.lookup-examples { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.huayu-tools header { justify-content: space-between; margin-top: 0; }
+.huayu-tools h2 { margin:0; font-size: 1.35rem; }
+.huayu-tools h3 { margin: 20px 0 8px; font-size: 1.05rem; color: #792357; }
+.huayu-tools button { min-height: 36px; padding: 6px 13px; border-radius: 10px; }
+.huayu-tools input,.huayu-tools select { display:block; width:100%; padding:10px; border:1px solid #cfc5d1; border-radius:10px; font-size: 16px; background:white; color:#292336; }
+.huayu-tools .lookup-examples button { background:#f6eaf2; color:#68204d; box-shadow:none; }
+.huayu-tools .lookup-row { display:grid; grid-template-columns: minmax(104px,26%) 1fr; gap:8px; padding:9px 4px; border-bottom:1px solid #eee5ec; overflow-wrap:anywhere; }
+.huayu-tools b { color:#006359; }
+.huayu-tools p { margin: 8px 0; }
+.huayu-tools footer,.huayu-tools small { display:block; color:#635969; margin-top:12px; font-size:.85rem; }
+.huayu-tools button.lookup-word { background: transparent; color:#68204d; padding:0; border:0; min-height:0; box-shadow:none; text-decoration:underline; text-underline-offset:4px; }

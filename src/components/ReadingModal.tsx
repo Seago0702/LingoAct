@@ -135,7 +135,7 @@ export function ReadingModal({ open, sessionId, presenterToken, screenshotId, ca
     setQuizCount(saved.quizCount ?? 5)
     setFocus(saved.focus?.length ? saved.focus : FOCUS.map(([key]) => key))
     setWithAudio(saved.withAudio ?? false)
-    setAccent(speechAccent(framework === 'hsk' ? 'zh-cn' : teachingLanguage, saved.accent))
+    setAccent(speechAccent(framework === 'hsk' ? 'zh-cn' : teachingLanguage, saved.accent ?? (framework === 'tocfl' ? 'taiwanese' : 'standard_guoyu')))
     setShareShot(saved.shareShot ?? false)
     setUseImage(saved.useImage ?? true)
     setVerbatim(saved.verbatim ?? false)
