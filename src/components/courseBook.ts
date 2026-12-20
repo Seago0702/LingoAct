@@ -76,7 +76,7 @@ export function lockedCourse(session:string):Group|undefined {
 export function bindCourse(session:string,group:Group) {
   if (group.strict) localStorage.setItem(lockKey(session),JSON.stringify({base:group.base,through:group.through}))
 }
-export function sessionPaper(id:string):{kind:string;text:string;options:string[];script:string}[] {
+export function sessionPaper(id:string):{id?:string;kind:string;text:string;options:string[];script:string}[] {
   return JSON.parse(localStorage.getItem('huayu.reviewed.'+id)||'[]')
 }
 const unchecked = new Set([

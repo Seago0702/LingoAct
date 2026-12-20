@@ -18,3 +18,10 @@
 .huayu-tools .exam textarea {display:block;width:100%;font:inherit;border:1px solid #cfc5d1;border-radius:10px;padding:10px}
 .huayu-tools .exam [role=alert] {color:#a52a1c}
 .huayu-tools .exam button:disabled {opacity:.45}
+.exam-audio {background:#f0f6f6;color:#243745;border:1px solid #cadfdf;border-radius:14px;padding:14px;margin:12px 0;width:100%;min-width:0;text-align:left}
+.exam-audio fieldset,.exam-audio>div {display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:0;margin:8px 0;padding:0;min-width:0}
+.huayu-tools .exam-audio label,.exam-audio label {font-size:14px;flex:1 1 104px;margin:0;display:block}
+.huayu-tools .exam-audio select,.exam-audio select {display:block;width:100%;padding:6px;font-size:15px;background:white;color:#243745;border:1px solid #bfd2d4;border-radius:7px}
+.exam-audio audio {width:100%;height:42px}
+.exam-audio a {color:#005c59;text-decoration:underline;font-weight:600}
+.exam-audio small {display:block;font-size:14px;line-height:1.5}

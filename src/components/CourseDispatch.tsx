@@ -1,3 +1,4 @@
+import ExamAudio from './ExamAudio'
 import { useState } from 'react'
 import type { QuestionDraft } from './QuestionEditor'
 import { lockedCourse, prompts, sessionPaper } from './courseBook'
@@ -13,13 +14,14 @@ export function CourseDispatch({sessionId,busy,send}:{
   const q=paper[index]
   if (!course && !q) return null
   const items=course?prompts(course).reverse():[]
-  async function dispatch() {
+  async function dispatch(hold=false) {
     setError('')
     try {
       await send(null,{type:q.kind==='口說'?'oral_response':'multiple_choice',promptText:q.text,
         options:q.options,allowMultiple:false,sendScreenshot:false,useOriginalPrompt:true,prepareSeconds:null,answerSeconds:null})
-      pick((index+1)%paper.length)
-    } catch(e) {setError(e instanceof Error?e.message:'派送失敗')}
+      if(!hold&&!q.script)pick((index+1)%paper.length)
+      return true
+    } catch(e) {setError(e instanceof Error?e.message:'派送失敗');return false}
   }
   async function publish(type:'short_answer'|'oral_response') {
     setError('')
@@ -34,11 +36,11 @@ export function CourseDispatch({sessionId,busy,send}:{
   return <section className="course-dispatch">
     {q && <>
       <strong>已審試題 · {paper.length} 題</strong>
-      <select aria-label="已審試題" value={index} onChange={e=>pick(Number(e.target.value))}>
+      <select disabled={busy} aria-label="已審試題" value={index} onChange={e=>pick(Number(e.target.value))}>
         {paper.map((it,i)=><option key={i} value={i}>{i+1}．{it.kind}　{it.text.slice(-32)}</option>)}
       </select>
       <div style={{whiteSpace:'pre-wrap'}}>{q.text}<br/>{q.options.join('　')}</div>
-      {q.script && <button type="button" onClick={async()=> (await import('./examLogic')).readAloud(q.script,setError)}>播放聽力</button>}
+      {q.script && <ExamAudio key={index} id={q.id||sessionId+'-'+index} script={q.script} number={index+1} disabled={busy} dispatch={()=>dispatch(true)}/>}
       <button type="button" disabled={busy} onClick={()=>void dispatch()}>派送本題</button>
     </>}
     {course && <><strong>限已教題庫 · 第一冊至第 {course.through} 課</strong>

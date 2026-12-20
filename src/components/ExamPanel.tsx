@@ -1,8 +1,9 @@
+import ExamAudio from './ExamAudio'
 import {bands,remember,drafts,duplicate,rank,requestDrafts,task} from './examAI'
 import {problems} from './examLogic'
 import {useState} from 'react'
 import {book,type Group} from './courseBook'
-import {errors,generate,loadPlan,storePlan,kinds,symbols,readAloud,type Item,type Kind,type Plan} from './examLogic'
+import {errors,generate,loadPlan,storePlan,kinds,symbols,type Item,type Kind,type Plan} from './examLogic'
 
 export default function ExamPanel({group:g}:{group:Group}) {
   const [plan,set]=useState(()=>loadPlan(g))
@@ -108,7 +109,7 @@ export default function ExamPanel({group:g}:{group:Group}) {
       <label>課次<select disabled={!!q.level} value={q.lesson} onChange={e=>update(i,{lesson:+e.target.value,grammar:''})}>{lessons.map(n=><option key={n}>{n}</option>)}</select></label>
       {q.grammar&&<small>語法目標　{q.grammar}</small>}
       {q.kind!=='口說'&&<label>{q.kind==='聽力'?'教師朗讀稿（每行一人）':'閱讀短文'}<textarea rows={4} value={q.passage} onChange={e=>update(i,{passage:e.target.value})}/></label>}
-      {q.kind==='聽力'&&<button type="button" onClick={()=>readAloud(q.passage,window.alert.bind(window))}>試聽</button>}
+      {q.kind==='聽力'&&<ExamAudio id={q.id} script={q.passage} number={i+1}/>}
       <label>題目<input value={q.question} onChange={e=>update(i,{question:e.target.value})}/></label>
       {q.options.map((o,j)=><label key={j}>{symbols[j]}<input value={o} onChange={e=>{
         const options=q.options.slice();options[j]=e.target.value

@@ -35,7 +35,7 @@ export function TeacherTools() {
       <button type="button" onClick={() => open('TOCFL 備課查詢')}>TOCFL 備課查詢</button>
       <button type="button" onClick={() => open('教材程度分析')}>教材程度分析</button>
     </div>
-    <dialog ref={dialog} aria-label={mode}>
+    <dialog onClose={()=>{if(mode==='智慧命題')setMode('')}} ref={dialog} aria-label={mode}>
       <header><h2>{mode}</h2><button type="button" onClick={() => dialog.current?.close()}>關閉</button></header>
       <Suspense fallback={<p>正在載入本機詞表…</p>}>
         {mode==='智慧命題' && (group?.through ? <Exam key={group.id} group={group}/> : <p>請到「班級與課本」選好班級，並設定至少第一課的進度。</p>)}

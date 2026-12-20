@@ -130,7 +130,7 @@ export function readAloud(text:string,notify:(s:string)=>void) {
 
 export function bindPaper(session:string,g:Group) {
   const list=approved(g).map(q=>({
-    kind:q.kind, text:stem(q), options:q.options, script:q.kind==='聽力'?q.passage:''
+    id:q.id, kind:q.kind, text:stem(q), options:q.options, script:q.kind==='聽力'?q.passage:''
   }))
   if(list.length) localStorage.setItem('huayu.reviewed.'+session,JSON.stringify(list))
 }
