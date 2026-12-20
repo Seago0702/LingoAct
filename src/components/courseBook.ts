@@ -76,6 +76,9 @@ export function lockedCourse(session:string):Group|undefined {
 export function bindCourse(session:string,group:Group) {
   if (group.strict) localStorage.setItem(lockKey(session),JSON.stringify({base:group.base,through:group.through}))
 }
+export function sessionPaper(id:string):{kind:string;text:string;options:string[];script:string}[] {
+  return JSON.parse(localStorage.getItem('huayu.reviewed.'+id)||'[]')
+}
 const unchecked = new Set([
   'create_custom_quiz','interaction_generate','interaction_dispatch','edit_quiz_items',
   'create_guoyu_writing_process','create_file_request','create_picture_writing','create_listening_question',
@@ -89,15 +92,19 @@ export function restrictDispatch(name:string,body:Record<string,unknown>) {
   const lock=lockedCourse(body.sessionId)
   if (!lock) return body
   if (name==='generate-exit-ticket' || name==='presenter-action' && unchecked.has(String(body.action))) {
-    throw Error('本場只派送已教題庫原文，無法核對此題型。請使用簡答或口說題。')
+    throw Error('本場只派送已教題庫原文，無法核對此題型。請使用已教題庫或已審試題。')
   }
   if (name!=='presenter-action' || body.action!=='create_question') return body
+  const reviewed=sessionPaper(body.sessionId).find(q=>
+    body.promptText===q.text && body.questionType===(q.kind==='口說'?'oral_response':'multiple_choice') &&
+    JSON.stringify(body.options??[])===JSON.stringify(q.options))
+  if (reviewed && body.useOriginalPrompt===true && !body.allowMultiple && !body.screenshotId && !body.promptSuffix) return body
   const allowed = prompts(lock)
   const text=String(body.promptText||'').trim()
   if (!['short_answer','oral_response'].includes(String(body.questionType)) || body.screenshotId ||
       body.promptSuffix || (Array.isArray(body.options) && body.options.some(Boolean)) ||
       !allowed.some(item=>item.text===text)) {
-    throw Error('這一場已限制出題。請貼上「班級與課本」抽出的完整題目，保留問號，且不附圖或選項。')
+    throw Error('這一場已限制出題。請直接派送已審試題，或貼上「班級與課本」抽出的完整題目，保留問號，且不附圖或選項。')
   }
   return {...body,options:[],promptText:text,useOriginalPrompt:true}
 }

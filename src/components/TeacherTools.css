@@ -14,3 +14,7 @@
 .huayu-tools p { margin: 8px 0; }
 .huayu-tools footer,.huayu-tools small { display:block; color:#635969; margin-top:12px; font-size:.85rem; }
 .huayu-tools button.lookup-word { background: transparent; color:#68204d; padding:0; border:0; min-height:0; box-shadow:none; text-decoration:underline; text-underline-offset:4px; }
+.huayu-tools .exam article {border-top:2px solid #e8dfea;padding:16px 0}
+.huayu-tools .exam textarea {display:block;width:100%;font:inherit;border:1px solid #cfc5d1;border-radius:10px;padding:10px}
+.huayu-tools .exam [role=alert] {color:#a52a1c}
+.huayu-tools .exam button:disabled {opacity:.45}

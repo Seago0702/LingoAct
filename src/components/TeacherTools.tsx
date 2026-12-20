@@ -3,6 +3,7 @@ import './TeacherTools.css'
 import { activeGroup, book } from './courseBook'
 import './CoursePanel.css'
 
+const Exam = lazy(() => import('./ExamPanel'))
 const Course = lazy(() => import('./CoursePanel'))
 
 const Lookup = lazy(() => import('./TeacherLookup'))
@@ -30,12 +31,14 @@ export function TeacherTools() {
     {book.length>0 && group && <p className="book-active">{group.name} · 已教 {group.through} 課 · {group.strict?'新場次限制出題':'一般出題'}</p>}
     <div className="book-buttons">
       {book.length>0 && <button type="button" onClick={()=>open('班級與課本')}>班級與課本</button>}
+      {book.length>0 && <button type="button" onClick={()=>open('智慧命題')}>智慧命題</button>}
       <button type="button" onClick={() => open('TOCFL 備課查詢')}>TOCFL 備課查詢</button>
       <button type="button" onClick={() => open('教材程度分析')}>教材程度分析</button>
     </div>
     <dialog ref={dialog} aria-label={mode}>
       <header><h2>{mode}</h2><button type="button" onClick={() => dialog.current?.close()}>關閉</button></header>
       <Suspense fallback={<p>正在載入本機詞表…</p>}>
+        {mode==='智慧命題' && (group?.through ? <Exam key={group.id} group={group}/> : <p>請到「班級與課本」選好班級，並設定至少第一課的進度。</p>)}
         {mode==='班級與課本' && <Course />}
         {mode==='TOCFL 備課查詢' && <Lookup />}
         {draft && <div hidden={mode!=='教材程度分析'}><Material group={group} /></div>}
