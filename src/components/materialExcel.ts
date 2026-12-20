@@ -31,6 +31,12 @@ export async function exportMaterial(r: Report, readings: Record<string,string[]
   const headers = ['詞語','TOCFL 詞級','拼音','次數','判定','TBCL 詞級','A1 可試用','A2 可試用','B1 可試用']
   const widths = [18,27,28,10,17,16,18,18,18]
   const list = words.map(w=>[w.word,w.band,w.readings,w.count,w.status,w.tbcl||'—',...w.ideas])
+  if (r.group) {
+    headers.push('課次','課本進度')
+    widths.push(14,16)
+    words.forEach((w,i)=>list[i].push(w.course?.lesson||'—',w.course?.status||'—'))
+    sheet('未教與課外',headers,widths,list.filter(row=>row[10]!=='已教'))
+  }
   sheet('超出與待查',headers,widths,list.filter(x=>x[4]!=='範圍內'))
   sheet('全部詞彙',headers,widths,list)
   const status = (n:number)=>!n?'待確認':n>r.limit?'高於參考值':'參考範圍內'
@@ -39,6 +45,7 @@ export async function exportMaterial(r: Report, readings: Record<string,string[]
   sheet('語法候選',['句序','語法點','TBCL 級別','參考判定','課文原句（轉繁）','語法表例句'],[10,34,15,20,60,52],
     r.grammar.map(g=>[g.number,g.point,g.band,status(g.band),g.sentence,g.example]))
   sheet('原文與說明',['項目','內容'],[22,90],[
+    ...(r.group?[[ '班級',r.group.name ],['已教範圍',(r.group.through?'第 1 至 '+r.group.through+' 課':'未完成第 1 課')+'，基礎詞'+(r.group.base?'已教':'未教')]]:[]),
     ['目標',label],['詞次',r.total],['超出目標',r.high],['未收錄',r.missing],
     ['詞級','《華語八千詞表》2024.09.23。按繁體詞形查詢，重複出現重複計數，多級詞採最低級，未收錄納入分母。'],
     ['漢字和語法','參考 LingoAct 的 TBCL 第 '+r.limit+' 級上限，非 TOCFL 官方對照。字級含詞彙推定。語法只列 '+ruleCount+' 條規則偵測到的候選，每句每條計一次。'],

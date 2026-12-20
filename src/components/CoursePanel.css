@@ -1,0 +1,17 @@
+.course-panel .course-row {display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:12px 0}
+.course-panel .course-row :is(input,select,span) {flex:1 1 165px;min-width:0}
+.course-panel .course-row small {display:inline}
+.course-panel label {display:block;margin:12px 0}
+.course-panel label.tick {display:flex;align-items:center;gap:10px;cursor:pointer}
+.course-panel label.tick input {width:18px;height:18px;accent-color:#68204d}
+.course-panel small {margin:8px 0 14px}
+.course-panel .course-entry {display:grid;grid-template-columns:30% 42% 28%;border-bottom:1px solid #e7dfeb;padding:8px;overflow-wrap:anywhere}
+.course-panel ol {padding:14px 14px 14px 36px;background:#f4f0f6;border-radius:10px}
+.course-panel [role=status] {color:#006359}
+.huayu-tools .book-active {width:100%;font-size:.94rem;margin:0}
+.huayu-tools .book-buttons {display:flex;gap:7px;flex-wrap:wrap}
+.mat-passage [data-course="未教"] {border-bottom:3px solid #175dc0}
+.mat-passage [data-course="課外待核"] {border-bottom:3px dashed #7f329c}
+.course-dispatch {margin:6px 0; padding:10px; color:#38283c; background:#fff5fb; border:1px solid #dac6d7; border-radius:12px}
+.course-dispatch select {display:block;max-width:100%;width:100%;padding:6px;margin:6px 0; color:#342131;background:white}
+.course-dispatch button {margin-right:5px;min-height:34px;padding:5px 10px}

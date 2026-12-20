@@ -27,7 +27,7 @@ export function makeIndex(rows: Row[]) {
 
 // Prefer a dictionary match spanning whole segments. Keep an unknown segment
 // intact as a candidate for review. Spaces force boundaries.
-function splitRun(run: string, index: Lexicon) {
+function splitRun(run: string, index: Lexicon, course?:CourseCheck) {
   const parts = new Map(Array.from(segmenter.segment(run), x => [x.index,x.segment]))
   const words: string[] = []
   for (let i=0;i<run.length;) {
@@ -36,6 +36,7 @@ function splitRun(run: string, index: Lexicon) {
     for (let end=Math.min(i+12,run.length);end>=i+2;end--) {
       const candidate = run.slice(i,end)
       // A listed word can correct a singleton split such as 中／文書 → 中文／書.
+      if (course?.has(candidate)) { result=candidate; break }
       if (end<run.length && !parts.has(end) && !(fallback.length===1 && index.has(candidate))) continue
       if (index.has(candidate) || wordLevel(candidate)) {
         result = candidate
@@ -96,17 +97,20 @@ const rules = Object.entries(GRAMMAR_BY_LEVEL).flatMap(([band,list]) => list.fla
 }))
 export const ruleCount = rules.length
 
-export function analyze(text:string,target:number,index:Lexicon,traditional:(s:string)=>string) {
+type CourseCheck = {name:string;through:number;base:boolean;has:(s:string)=>boolean;lookup:(s:string)=>{lesson:string;status:string}}
+export function analyze(text:string,target:number,index:Lexicon,traditional:(s:string)=>string,group?:CourseCheck) {
   const limit = limits[target]
   const counts = levels.map(()=>0)
   const normalized = text.replace(/\p{Script=Han}+/gu,traditional)
-  const pieces = Array.from(normalized.matchAll(/\p{Script=Han}+|[^\p{Script=Han}]+/gu)).flatMap(([run]) =>
-    han.test(run) ? splitRun(run,index) : [run])
+  const pieces = normalized.split(/([臺台]北101)/u).flatMap(chunk =>
+    group?.has(chunk) && /101$/.test(chunk) ? [chunk] :
+      Array.from(chunk.matchAll(/\p{Script=Han}+|[^\p{Script=Han}]+/gu)).flatMap(([run]) =>
+        han.test(run) ? splitRun(run,index,group) : [run]))
   const lookup = (word:string) => {
     const entries = index.get(word) ?? []
     const rank = rankOf(entries)
     const bands = [...new Set(entries.map(e=>e[0]))].sort((a,b)=>a-b)
-    return {word,rank,count:0,band:bands.map(b=>levels[b]).join('、') || levels[unknown],
+    return {word,rank,course:group?.lookup(word),count:0,band:bands.map(b=>levels[b]).join('、') || levels[unknown],
       readings:[...new Set(entries.map(e=>e[2]).filter(Boolean))].join('、'),
       status:rank===unknown?'未收錄':rank>target?'超出目標':'範圍內',tbcl:wordLevel(word),
       ideas:targets.map((_,i)=>suggest(word,rank,index,i+2))}
@@ -119,7 +123,7 @@ export function analyze(text:string,target:number,index:Lexicon,traditional:(s:s
     item.count++
     counts[item.rank]++
     words.set(word,item)
-    for (const ch of word) chars.set(ch,(chars.get(ch)||0)+1)
+    for (const ch of word) if (han.test(ch)) chars.set(ch,(chars.get(ch)||0)+1)
   }
   const characters = Array.from(chars,([ch,count])=>({ch,count,band:characterLevel(ch)}))
   const grammar = Array.from(normalized.matchAll(/[^。！？!?\n；;]+/gu)).flatMap(([sentence],i) => {
@@ -129,6 +133,6 @@ export function analyze(text:string,target:number,index:Lexicon,traditional:(s:s
   const total = counts.reduce((a,b)=>a+b,0)
   const high = counts.slice(target+1,unknown).reduce((a,b)=>a+b,0)
   const missing = counts[unknown]
-  return {text,normalized,target,limit,words,characters,grammar,counts,pieces,high,missing,total}
+  return {text,normalized,group,target,limit,words,characters,grammar,counts,pieces,high,missing,total}
 }
 export type Report = ReturnType<typeof analyze>

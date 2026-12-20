@@ -1,3 +1,4 @@
+import { identify, isBookWord, type Group } from './courseBook'
 import { useMemo, useState } from 'react'
 import { Converter } from 'opencc-js'
 import data from 'virtual:teacher-index'
@@ -9,15 +10,16 @@ const index = makeIndex(data.words)
 const traditional = Converter({from:'cn',to:'tw'})
 const example = '明天我和同學要去書店購買中文書。因為書店很遠，所以我們先坐公車，再走路過去。到家以後，我一邊聽音樂，一邊看書。'
 const tabs = ['詞彙','漢字','語法'] as const
-export default function MaterialPanel() {
+export default function MaterialPanel({group}:{group?:Group}) {
   const [text,setText] = useState('')
   const [target,setTarget] = useState(2)
   const [submitted,setSubmitted] = useState('')
-  const report = useMemo(()=>submitted ? analyze(submitted,target,index,traditional) : null,[submitted,target])
+  const report = useMemo(()=>submitted ? analyze(submitted,target,index,traditional,group?{...group,has:isBookWord,lookup:w=>identify(w,group)}:undefined) : null,[submitted,target,group])
   const [error,setError] = useState('')
   if (!index.size) return <p>此版本未附《華語八千詞表》，請使用包含詞表的教師個人版。</p>
   function edit(value:string) { setText(value); setSubmitted(''); setError('') }
   return <section className="mat">
+    {group && <p>《時代華語一》 · {group.name} · 已教至第 {group.through} 課 · 基礎詞{group.base?'已教':'未教'}</p>}
     <div className="mat-controls">
       <label>學生程度<select value={target} onChange={e=>setTarget(Number(e.target.value))}>
         {levels.slice(0,7).map((level,i)=><option value={i} key={level}>{level}</option>)}
@@ -35,7 +37,7 @@ export default function MaterialPanel() {
       <span>{text.length.toLocaleString()} / 10,000 字 · 僅在本機分析</span>
     </div>
     {error && <p role="alert">{error}</p>}
-    {report && <Results r={report} key={target} />}
+    {report && <Results r={report} key={JSON.stringify([target,group])} />}
   </section>
 }
 
@@ -45,7 +47,7 @@ function Results({r}:{r:Report}) {
   const [busy,setBusy] = useState(false)
   const [failed,setFailed] = useState(false)
   const words = Array.from(r.words.values()).sort((a,b)=>b.count-a.count)
-  const shown = words.filter(w=>filter==='全部'||filter===w.status)
+  const shown = words.filter(w=>filter==='全部'||filter===w.status||filter===w.course?.status)
   const pct = (n:number)=>(100*n/r.total).toFixed(1)+'%'
   async function download() {
     setBusy(true);setFailed(false)
@@ -66,20 +68,21 @@ function Results({r}:{r:Report}) {
     </div>)}
     <small>依《華語八千詞表》2024.09.23 統計漢字詞次，重複詞及未收錄詞都計入總數。多級詞採最低級，請按語境複核。</small>
     <h3>斷詞檢查</h3>
+    {r.group && <p>課本進度（不同詞形）　{['已教','未教','課外待核'].map(s=>s+' '+words.filter(w=>w.course?.status===s).length).join(' ／ ')}。藍色底線為未教，紫色虛線為課外待核。</p>}
     <div className="mat-legend"><span>橘底為超出目標</span>　<span>灰底為未收錄</span></div>
     <div className="mat-passage">{r.pieces.map((piece,i)=>{
       const w=r.words.get(piece)
-      return w?<span key={i} title={w.band} className={w.rank===7?'absent':w.rank>r.target?'above':''}>{piece}</span>:piece
+      return w?<span key={i} data-course={w.course?.status} title={[w.band,w.course?.lesson,w.course?.status].filter(Boolean).join(' · ')} className={w.rank===7?'absent':w.rank>r.target?'above':''}>{piece}</span>:piece
     })}</div>
     <small>簡體自動轉繁體。若分詞有誤，請在原文加空格後重新分析。人名、地名可能未收錄。</small>
     <div className="mat-controls">{tabs.map(t=><button key={t} type="button" aria-pressed={tab===t} className={tab===t?'':'minor'} onClick={()=>setTab(t)}>{t}</button>)}</div>
     {tab==='詞彙' ? <>
       <select aria-label="詞彙篩選" value={filter} onChange={e=>setFilter(e.target.value)}>
-        {['全部','超出目標','未收錄','範圍內'].map(f=><option key={f}>{f}</option>)}
+        {['全部','超出目標','未收錄','範圍內',...(r.group?['已教','未教','課外待核']:[])].map(f=><option key={f}>{f}</option>)}
       </select>
       <small>替換詞已核對級別，請依語境選用。空白表示未超出該級或未提供建議。表格可左右捲動。</small>
-      <div className="mat-grid"><table><thead><tr>{['詞語','TOCFL','次數','A1 替換','A2 替換','B1 替換'].map(h=><th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{shown.map(w=><tr key={w.word}><td>{w.word}<small>{w.readings}</small></td><td>{w.band}<small>{w.status}</small></td><td>{w.count}</td>{w.ideas.map((s,i)=><td key={i}>{s}</td>)}</tr>)}</tbody></table></div>
+      <div className="mat-grid"><table><thead><tr>{['詞語','TOCFL',...(r.group?['課次與進度']:[]),'次數','A1 替換','A2 替換','B1 替換'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{shown.map(w=><tr key={w.word}><td>{w.word}<small>{w.readings}</small></td><td>{w.band}<small>{w.status}</small></td>{r.group && <td>{w.course?.lesson}<small>{w.course?.status}</small></td>}<td>{w.count}</td>{w.ideas.map((s,i)=><td key={i}>{s}</td>)}</tr>)}</tbody></table></div>
       {!shown.length && <p>此分類沒有詞語。</p>}
     </> : <>
       <p>參考上限為 TBCL 第 {r.limit} 級，依 LingoAct 教學設定估算，並非官方等級換算。</p>
