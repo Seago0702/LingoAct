@@ -1,3 +1,4 @@
+import { CourseDispatch } from '../components/CourseDispatch'
 import { classroomMessage } from '../lib/classroomMessages'
 import { groupText } from '../lib/groupText'
 import { AssignmentProgress } from '../components/AssignmentProgress'
@@ -2321,6 +2322,8 @@ export function PresenterPage() {
         </div>}
         {!compactWorkspace && <PresenterQuestionClock question={classActive ? currentQuestion : null} />}
         <div hidden={workspaceView !== 'activities'}>
+        {APP_PROFILE.id==='huayu' && classActive && window.lingoActDesktop &&
+          <CourseDispatch key={sessionId} sessionId={sessionId} busy={busy} send={uploadQuestionScreenshot} />}
         <PresenterControlPanel
           busy={busy}
           buzzerActive={isBuzzerPending(buzzerEvent)}
