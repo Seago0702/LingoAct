@@ -1,3 +1,4 @@
+import { TeacherTools } from '../components/TeacherTools'
 import { uiText, uiFormat, setUiLanguage } from '../lib/uiText'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -254,6 +255,7 @@ export function PresenterNewPage() {
   return (
     <main className="center-page presenter-new-page">
       <SetupNotice />
+      {APP_PROFILE.id === 'huayu' && <TeacherTools />}
       <form className="panel form-panel" onSubmit={createSession}>
         <span className="form-heading-icon"><Sparkle size={24} /></span>
         <h1>{uiText(APP_PROFILE.id === 'japanese' ? '聽、說、讀、寫，讓日語在課堂上活起來' : supportsChineseSystemLanguage ? "讓學生愛上中文" : "今天，讓學生愛上互動")}</h1>
