@@ -50,6 +50,7 @@
     "test:feedback": "node --test scripts/test-feedback-language.mjs scripts/test-learning-translation.mjs scripts/test-translation-dom.mjs scripts/test-picture-language.mjs scripts/test-picture-scaffolds.mjs scripts/test-material-language.mjs"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@fontsource-variable/noto-sans-sc": "5.3.0",
     "@fontsource-variable/noto-sans-tc": "5.3.0",
     "@fontsource/noto-sans-myanmar": "5.3.0",
