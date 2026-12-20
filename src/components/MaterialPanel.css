@@ -1,0 +1,28 @@
+.huayu-tools:has(.mat) dialog { width:min(94vw,850px) }
+.mat textarea { width:100%; padding:12px; color:#282337; background:white; border:1px solid #b7afbd; border-radius:10px; line-height:1.65; resize:vertical; font:inherit; }
+.mat-controls {display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:14px 0}
+.mat-controls label {display:flex;flex-direction:row; align-items:center; gap:10px;white-space:nowrap}
+.mat-controls select {width:auto}
+.mat-controls span,.mat-legend {font-size:.9rem;color:#60576b}
+.mat-controls h3 {margin:0 auto 0 0}
+.huayu-tools .minor {background:#f5ebf2; color:#69204d;box-shadow:none}
+.mat-summary {display:grid;grid-template-columns:repeat(4,1fr); gap:8px; margin:20px 0}
+.mat-summary div {display:grid; padding:12px; border-radius:12px; background:#edf6f4;color:#11594f}
+.mat-summary div:nth-child(3),.mat-passage .above,.mat-legend span:first-child {background:#ffe5ce;color:#8c340c}
+.mat-summary div:last-child,.mat-passage .absent,.mat-legend span:last-child {background:#e8e8ef;color:#39394a}
+.mat-summary strong {font-size:1.55rem; font-variant-numeric:tabular-nums}
+.mat-bar {display:grid;grid-template-columns:5em 1fr 5em 4em; gap:6px;align-items:center;font-size:.92rem;font-variant-numeric:tabular-nums}
+.mat-bar span:nth-last-child(-n+2){text-align:right}
+.mat-bar div,.mat-bar i {background:#f0edf1;border-radius:6px;display:block;height:10px}
+.mat-bar i {background:#117a6a}
+.mat-bar .above {background:#cd5a15}
+.mat-bar .absent {background:#76758c}
+.mat-passage {white-space:pre-wrap;overflow-wrap:anywhere;max-height:235px;overflow:auto;border:1px solid #e0dae3;padding:14px;margin-top:10px;line-height:2.15;border-radius:10px}
+.mat-passage span,.mat-legend span {border-radius:4px;padding:3px; margin:0 1px}
+.mat-grid {overflow:auto;max-height:360px;margin:10px 0}
+.mat-grid table {width:100%;border-collapse:collapse;min-width:510px}
+.mat-grid th,.mat-grid td {font-size:.94rem; text-align:left; padding:9px 6px;border-bottom:1px solid #dedbe5}
+.mat-grid th {position:sticky;top:0;white-space:nowrap;color:white;background:#63204d}
+.mat-grid small {margin:0}
+.mat [role=alert] {color:#9e3117}
+@media (max-width:550px){.mat-summary{grid-template-columns:repeat(2,1fr)}}
