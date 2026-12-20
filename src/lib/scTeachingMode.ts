@@ -6,7 +6,7 @@ export type ScFramework = Extract<Framework, 'hsk' | 'tocfl' | 'tbcl'>
 // Interface language and the Chinese standard being taught are separate choices.
 export function scFrameworkChoices(language: ScSystemLanguage): ScFramework[] {
   if (language === 'zh-CN') return ['hsk']
-  if (language === 'zh-TW') return ['tbcl', 'tocfl']
+  if (language === 'zh-TW') return ['tocfl', 'tbcl']
   return ['hsk', 'tocfl', 'tbcl']
 }
 

@@ -25,7 +25,7 @@ const defaultTrack = resolveTrack(APP_PROFILE.defaultTrack)
 
 export const defaultCourse: CoursePreset = {
   title: '', teachingTrack: defaultTrack.id, guidanceLanguage: APP_PROFILE.id === 'japanese' ? 'ja' : APP_PROFILE.id === 'sc' ? 'zh-CN' : defaultTrack.id === 'en' ? 'en' : 'zh-TW',
-  levelFramework: defaultTrack.frameworks[0], levelCode: '',
+  levelFramework: APP_PROFILE.id === 'huayu' ? 'tocfl' : defaultTrack.frameworks[0], levelCode: '',
   readingAnnotation: defaultTrack.annotation,
 }
 
