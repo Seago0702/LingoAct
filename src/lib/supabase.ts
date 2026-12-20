@@ -104,14 +104,27 @@ if (supabase) {
   const prototype = Object.getPrototypeOf(supabase.functions) as { invoke: Invoke; __lingoActOwnerKey?: boolean }
   if (!prototype.__lingoActOwnerKey) {
     const original = prototype.invoke
-    prototype.invoke = function patched(this: unknown, name: string, options?: InvokeOptions) {
+    prototype.invoke = async function patched(this: unknown, name: string, options?: InvokeOptions) {
       const ownerKey = getOwnerKey()
-      const body = options?.body
+      const teacher = typeof window!=='undefined' && window.lingoActDesktop && import.meta.env.VITE_APP_PROFILE==='huayu'
+      const scope = teacher && ['create-session','presenter-action','generate-exit-ticket'].includes(name)
+        ? await import('../components/courseBook') : undefined
+      const group = scope && name==='create-session' ? scope.activeGroup() : undefined
+      let body = options?.body
+      if (scope && body && typeof body==='object' && (name==='presenter-action'||name==='generate-exit-ticket')) {
+        try {
+          body=scope.restrictDispatch(name,body as Record<string,unknown>)
+          options={...options,body}
+        } catch(error) { return {data:null,error} }
+      }
       if (ownerKey && ownerFunctions.has(name) && body && typeof body === 'object'
         && !Array.isArray(body) && !(body instanceof FormData)) {
-        return original.call(this, name, { ...options, body: { ...(body as Record<string, unknown>), ownerKey } })
+        options = { ...options, body: { ...(body as Record<string, unknown>), ownerKey } }
       }
-      return original.call(this, name, options)
+      const response = await original.call(this, name, options)
+      const id = (response.data as {sessionId?:string}|null)?.sessionId
+      if (scope && group?.strict && id) scope.bindCourse(id,group)
+      return response
     } as Invoke
     prototype.__lingoActOwnerKey = true
   }
