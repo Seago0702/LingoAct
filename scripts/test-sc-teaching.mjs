@@ -10,7 +10,7 @@ import { buildVoicePlan } from '../supabase/functions/_shared/listening.ts'
 test('English offers all three Chinese standards; script modes constrain them', () => {
   assert.deepEqual(scFrameworkChoices('en'), ['hsk', 'tocfl', 'tbcl'])
   assert.deepEqual(scFrameworkChoices('zh-CN'), ['hsk'])
-  assert.deepEqual(scFrameworkChoices('zh-TW'), ['tbcl', 'tocfl'])
+  assert.deepEqual(scFrameworkChoices('zh-TW'), ['tocfl', 'tbcl'])
   for (const framework of ['hsk', 'tocfl', 'tbcl']) {
     const mode = scTeachingMode('en', framework)
     assert.equal(mode.framework, framework)
@@ -18,7 +18,8 @@ test('English offers all three Chinese standards; script modes constrain them', 
     assert.equal(mode.teachingLanguage, framework === 'hsk' ? 'zh-cn' : 'zh-tw')
   }
   assert.deepEqual(scTeachingMode('zh-CN', 'tbcl').accents, ['putonghua'])
-  assert.equal(scTeachingMode('zh-TW', 'hsk').framework, 'tbcl')
+  assert.equal(scTeachingMode('zh-TW', 'hsk').framework, 'tocfl')
+  assert.equal(scTeachingMode('zh-TW', 'tbcl').framework, 'tbcl')
 })
 
 test('only teacher level directions override this dispatch; defaults and i+ stretch stay separate', () => {
