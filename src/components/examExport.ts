@@ -19,6 +19,7 @@ async function doc(items:Item[],teacher:boolean,title:string) {
     if(teacher&&q.kind==='聽力')q.passage.split('\n').forEach((s,j)=>body+=line((j%2?'乙　':'甲　')+s,true))
     stem(q).split('\n').forEach(s=>body+=line(s,teacher||!!q.options.length))
     if(q.options.length)body+=line((teacher?'':'（　　）')+choices(q),teacher)
+    if(teacher&&q.level)body+=line('TOCFL '+q.level+'　解析　'+q.explanation,true)
     if(teacher)body+=line((q.kind==='口說'?'參考回答　':'正解　')+correct(q),false,true)
   })
   zip.file('word/document.xml',xml+'<w:document xmlns:w="'+ns+'wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>')
@@ -27,12 +28,12 @@ async function doc(items:Item[],teacher:boolean,title:string) {
 async function excel(items:Item[],teacher:boolean,title:string){
   const wb=new ExcelJS.Workbook()
   const ws=wb.addWorksheet(teacher?'教師解答':'學生卷',{views:[{state:'frozen',ySplit:2}],pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}})
-  const widths=[7,10,45,19,19,19,...(teacher?[25,40,9,30]:[13])]
+  const widths=[7,10,45,19,19,19,...(teacher?[25,40,9,30,12,46]:[13])]
   ws.columns=widths.map(width=>({width}))
   ws.mergeCells(1,1,1,widths.length)
   ws.getCell('A1').value=title+(teacher?'':'　　班級 ________　姓名 ____________')
-  ws.addRow(['題號','題型','短文與題目',...symbols,...(teacher?['正解／參考回答','教師朗讀稿','課次','語法目標']:['作答'])])
-  items.forEach((q,i)=>ws.addRow([i+1,q.kind,stem(q),...symbols.map((_,j)=>q.options[j]||''),...(teacher?[correct(q),q.kind==='聽力'?q.passage:'',q.lesson,q.grammar]:[''])]))
+  ws.addRow(['題號','題型','短文與題目',...symbols,...(teacher?['正解／參考回答','教師朗讀稿','課次','語法目標','TOCFL','教師解析']:['作答'])])
+  items.forEach((q,i)=>ws.addRow([i+1,q.kind,stem(q),...symbols.map((_,j)=>q.options[j]||''),...(teacher?[correct(q),q.kind==='聽力'?q.passage:'',q.lesson,q.grammar,q.level||'',q.explanation||'']:[''])]))
   ws.eachRow((row,n)=>{
     let height=30
     row.eachCell({includeEmpty:true},(c,i)=>{

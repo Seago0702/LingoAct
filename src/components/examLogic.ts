@@ -2,7 +2,7 @@ import {book,identify,isBookWord,learned,variants,type Group} from './courseBook
 import {speaking,scenes} from './examBank'
 
 export type Kind='口說'|'聽力'|'閱讀'
-export type Item = {id:string;kind:Kind;lesson:number;grammar:string;passage:string;question:string;options:string[];answer:string;approved:boolean}
+export type Item = {id:string;level?:string;keyword?:string;explanation?:string;checked?:boolean;kind:Kind;lesson:number;grammar:string;passage:string;question:string;options:string[];answer:string;approved:boolean}
 export type Plan = {from:number;to:number;items:Item[]}
 const pocket=(id:string)=>'huayu.exam.1.'+id
 export function loadPlan(g:Group):Plan {
@@ -31,7 +31,7 @@ export function shuffle<T>(source:T[]) {
 
 // Check every Han run against the whole textbook before applying the class
 // cutoff. A later compound cannot pass by matching its individual characters.
-export function problems(s:string,g:Group) {
+export function problems(s:string,g:Group,visit?:(word:string)=>void) {
   const out=new Set<string>()
   for (const [run] of s.normalize('NFKC').matchAll(/[臺台]北101|\p{Script=Han}+|[\p{L}\p{N}]+/gu)) {
     if (/^[0-9]+$/.test(run) && g.through>=2) continue
@@ -48,6 +48,7 @@ export function problems(s:string,g:Group) {
         if (!(g.through>=2 && '一二三四五六七八九十'.includes(ch))) out.add(ch+'（課外）')
         i+=ch.length
       } else {
+        visit?.(hit)
         const detail=identify(hit,g)
         if(detail.status!=='已教') out.add(hit+'（'+detail.lesson+'）')
         i+=hit.length
@@ -58,6 +59,24 @@ export function problems(s:string,g:Group) {
 }
 export function errors(q:Item,g:Group) {
   const issues=problems([q.passage,q.question,...q.options,q.answer].join('\n'),g)
+  if(q.level){
+    if(!q.explanation?.trim())issues.push('請填寫教師解析')
+    if(!book[q.lesson]?.grammar.includes(q.grammar))issues.push('請核對目標課次與語法')
+    if(q.keyword&&!variants(q.keyword).some(w=>q.question.includes(w)||q.passage.includes(w)))issues.push('缺少關鍵詞「'+q.keyword+'」')
+    if(q.kind==='聽力'&&q.passage.split('\n').filter(s=>s.trim()).length!==8)issues.push('聽力需四輪對話，共八行')
+    if(!q.checked)issues.push('請確認語法、程度與答案')
+    const examples=[q.question,q.passage,q.answer].join(' ')
+    const cues:[RegExp,RegExp][]=[
+      [/^先＋/,/先.*再/u],[/等……，再/,/等.*再/u],[/^因為/,/因為.*所以/u],
+      [/^如果/,/(如果|要是).*就/u],[/^又＋/,/又.*又/u],[/^一＋動作/,/一.*就/u],
+      [/^A＋比/,/比/u],[/^A＋跟/,/跟.*一樣/u],[/^A＋離/,/離/u],
+      [/^本來/,/(本來|原來).*後來/u],[/^從＋起點＋往/,/從.*往/u],
+      [/^從＋.*到/,/從.*到/u],[/^動詞＋著|^動詞一＋著/,/著/u]
+    ]
+    if(cues.some(([label,re])=>label.test(q.grammar)&&!re.test(examples.replaceAll('\n',' '))))issues.push('未找到目標句型，請改寫題文或參考回答')
+    const markers:[number,RegExp][]=[[8,/因為.*所以/u],[9,/先.*再/u],[10,/(如果|要是).*就/u],[14,/比.+(快|慢|貴|大|小|高|多|好)/u],[15,/跟.+一樣/u],[16,/本來.*後來/u]]
+    for(const [n,re] of markers)if(n>g.through&&re.test([q.question,q.passage,q.answer,...q.options].join('\n')))issues.push('疑似使用第 '+n+' 課語法')
+  }
   if(!q.question.trim()||!q.answer.trim()) issues.push('請填寫題目和答案')
   if(!learned(g,q.lesson)) issues.push('超過班級進度')
   if(q.kind!=='口說' && (!q.passage.trim()||q.options.length!==3||q.options.some(s=>!s.trim())||
